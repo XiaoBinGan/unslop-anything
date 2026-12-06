@@ -2623,6 +2623,35 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines('<input data-type="image" type="text">\n'), []);
 });
 
+test("img-no-alt flags a React Native <Image> with source and no accessibilityLabel", () => {
+  const lines = (src) => scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  const rn = 'import { Image, Avatar } from "react-native";\n';
+  assert.deepStrictEqual(lines(rn + '<Image source={require("./a.png")} style={{ width: 40, height: 40 }} />\n'), [2]);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: user.avatar }} />\n'), [2]);
+  // The label React Native reads is accessibilityLabel, and a spread leaves the tag unknown.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityLabel="Avatar" />\n'), []);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} {...props} />\n'), []);
+  // An Avatar's image is already read by its own entry; a plain web <Image> without src is not an image on screen.
+  assert.deepStrictEqual(lines(rn + '<Avatar.Image source={{ uri: u }} />\n'), []);
+  assert.deepStrictEqual(scanSource('<Image source="/a.png" />\n', "a.tsx", { kind: "web" }).filter((f) => f.rule === "img-no-alt"), []);
+  // AMP requires alt on amp-img too.
+  assert.deepStrictEqual(scanSource('<amp-img src="/a.png" width="600" height="400"></amp-img>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<amp-img src="/a.png" alt="Chart" width="600" height="400"></amp-img>\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
+  // Shoelace and FAST render an <img> the same way.
+  assert.deepStrictEqual(scanSource('<s-img src="/a.png"></s-img>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<fast-image src="/a.png"></fast-image>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<s-img src="/a.png" alt="Chart"></s-img>\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
+  // alt={undefined} renders as no alt at all.
+  assert.deepStrictEqual(scanSource('<img src={a} alt={undefined} />\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<img src={a} alt={null} />\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<img src={a} alt={name} />\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
+  // An alt of only whitespace is no alt either.
+  assert.deepStrictEqual(scanSource('<img src={a} alt=" " />\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<img src={a} alt="" />\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
+});
+
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
   const rulesFor = (src) => scanSource(src, "Cover.vue").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image src="/cover.png" fit="cover" />\n</template>\n'), ["img-no-alt"]);
