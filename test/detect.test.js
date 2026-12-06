@@ -2623,6 +2623,16 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines('<input data-type="image" type="text">\n'), []);
 });
 
+test("img-no-alt flags Shoelace and FAST image components without alt", () => {
+  const rulesFor = (src, file = "Card.html") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<s-img src="/a.png"></s-img>\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<SImg src="/a.png" />\n', "Card.astro"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<fast-image src="/a.png"></fast-image>\n'), ["img-no-alt"]);
+  // alt keeps it quiet, and an unrelated element is not read.
+  assert.deepStrictEqual(rulesFor('<s-img src="/a.png" alt="Chart"></s-img>\n'), []);
+  assert.deepStrictEqual(rulesFor('<s-icon name="star"></s-icon>\n'), []);
+});
+
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
   const rulesFor = (src) => scanSource(src, "Cover.vue").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image src="/cover.png" fit="cover" />\n</template>\n'), ["img-no-alt"]);
