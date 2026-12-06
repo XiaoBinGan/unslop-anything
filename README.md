@@ -130,7 +130,7 @@ About a quarter of complaints are things a design and front-end pass can fix, so
 
 ## The detector
 
-The skill comes with 44 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
+The skill comes with 45 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
 
 ```bash
 npx unslop-anything detect src/

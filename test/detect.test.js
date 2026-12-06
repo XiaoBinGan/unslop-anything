@@ -79,6 +79,20 @@ test("every rule has a fixture that triggers it", () => {
   for (const rule of rules) assert.ok(all.has(rule.id), `no fixture for ${rule.id}`);
 });
 
+test("breadcrumbs-in-app reports a trail once per file, in a mobile project", () => {
+  const rulesFor = (src, file, kind = "mobile") => scanSource(src, file, { kind }).map((f) => f.rule);
+  // antd's container plus three items is one finding, not four (the reason the first
+  // attempt was closed).
+  assert.deepStrictEqual(rulesFor("<Breadcrumb><Breadcrumb.Item>Home</Breadcrumb.Item><Breadcrumb.Item>Cart</Breadcrumb.Item><Breadcrumb.Item>Pay</Breadcrumb.Item></Breadcrumb>\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor("<Breadcrumbs><Link>Home</Link><Typography>Cart</Typography></Breadcrumbs>\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor("<Breadcrumb><BreadcrumbItem><BreadcrumbLink>Home</BreadcrumbLink></BreadcrumbItem></Breadcrumb>\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor('Breadcrumbs { Text("Home") }\n', "a.kt"), ["breadcrumbs-in-app"]);
+  // A website keeps its trail, and a declaration is not a component.
+  assert.deepStrictEqual(rulesFor("<Breadcrumbs items={items} />\n", "a.tsx", "web"), []);
+  assert.deepStrictEqual(rulesFor("interface Breadcrumb { label: string }\n", "a.tsx"), []);
+  assert.deepStrictEqual(rulesFor("function Breadcrumbs(items) {}\n", "a.tsx"), []);
+});
+
 test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => {
   const flagged = [
     "VStack { }.ignoresSafeArea(.all)",
