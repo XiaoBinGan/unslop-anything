@@ -8247,6 +8247,16 @@ test("status-dot catches plain CSS dots in stylesheets and style blocks", () => 
   assert.ok(dots(".dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; }", "a.css") === 1, "missed rem dot");
 });
 
+test("status-dot reads a Tailwind @apply dot in a stylesheet", () => {
+  const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+  assert.deepStrictEqual(lines(".dot {\n  @apply h-2 w-2 rounded-full bg-green-500;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".dot {\n  @apply size-2 rounded-full bg-emerald-500;\n}\n"), [2]);
+  // A spinner, a dot with no round class, and a larger round element stay quiet.
+  assert.deepStrictEqual(lines(".spinner {\n  @apply animate-spin size-2 rounded-full;\n}\n"), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply h-2 w-2 bg-green-500;\n}\n"), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply h-10 w-10 rounded-full bg-green-500;\n}\n"), []);
+});
+
 test("status-dot reads JS style objects with quoted sizes and percent radii (issue #578)", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   assert.ok(dots('<span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e" }} />\n', "StatusRow.tsx") === 1);
