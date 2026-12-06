@@ -3717,6 +3717,10 @@ const rules = [
         if (isBackgroundSafeArea(code, m.index)) continue;
         hits.push(m.index);
       }
+      // UIKit's twin: a scroll view that drops automatic content insets starts its content
+      // under the status and navigation bars and under the home indicator, as .ignoresSafeArea() does.
+      for (const m of matches(/\.contentInsetAdjustmentBehavior\s*=\s*\.\s*never\b/, code)) hits.push(m.index);
+      hits.sort((a, b) => a - b);
       return hits;
     },
   },
