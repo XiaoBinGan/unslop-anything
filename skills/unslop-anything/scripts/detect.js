@@ -20,6 +20,8 @@ const STACK_BY_EXT = {
   ".kts": "kotlin",
   ".dart": "dart",
   ".tsx": "js",
+  ".mdx": "js", // JSX in Markdown, common in docs sites (#416)
+
   ".jsx": "js",
   ".ts": "js",
   ".js": "js",

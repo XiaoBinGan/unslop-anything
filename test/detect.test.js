@@ -3915,6 +3915,13 @@ test("placeholder-label flags inputs that use a placeholder as their only label"
   assert.deepStrictEqual(rulesFor('<input placeholder="Email" onChange={() => setEmail(v)} />\n'), ["placeholder-label"]);
 });
 
+test("the jsx rules read .mdx files", () => {
+  const rulesFor = (src) => scanSource(src, "post.mdx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Image src="/a.png" />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor("<Card><Card>x</Card></Card>\n"), ["nested-cards"]);
+  assert.deepStrictEqual(rulesFor('<input placeholder="Email" />\n'), ["placeholder-label"]);
+});
+
 test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro.
