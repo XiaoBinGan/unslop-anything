@@ -3347,6 +3347,34 @@ test("nested-cards reads opening tags with tagEnd so arrows or > in props do not
   assert.deepStrictEqual(rulesFor('<Card><div children={"<Card />"} /></Card>'), []);
 });
 
+test("nested-cards flags a class card and a card component nested in each other", () => {
+  const lines = (src, file = "Plans.tsx") => scanSource(src, file).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  // The two ways of writing a card nest with each other, not only with themselves.
+  assert.deepStrictEqual(
+    lines('export const A = () => (\n  <Card>\n    <div className="rounded-xl border bg-card p-4 shadow-sm">Pro plan</div>\n  </Card>\n);\n'),
+    [2],
+  );
+  assert.deepStrictEqual(
+    lines('export const A = () => (\n  <div className="rounded-xl border bg-card p-6 shadow-sm">\n    <Card>Pro plan</Card>\n  </div>\n);\n'),
+    [2],
+  );
+  assert.deepStrictEqual(lines('<div class="card">\n  <div>\n    <n-card>Pro plan</n-card>\n  </div>\n</div>\n', "plans.html"), [1]);
+  // Sibling cards written one way each stay quiet.
+  assert.deepStrictEqual(lines('<Card>Pro</Card>\n<div className="rounded-xl border shadow-sm">Team</div>\n'), []);
+  // Card parts, bordered boxes with no shadow, and pills are not cards in either form.
+  assert.deepStrictEqual(lines('<Card>\n  <div className="card-header">Plan</div>\n  <div className="rounded-xl border p-4">tag</div>\n</Card>\n'), []);
+  assert.deepStrictEqual(lines('<div className="rounded-full border shadow-lg">\n  <Card>Pro</Card>\n</div>\n'), []);
+  // A surface container nests like a card: MUI's Paper, Chakra's Surface, Vuetify's v-sheet.
+  assert.deepStrictEqual(scanSource('<Paper><Paper>x</Paper></Paper>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<v-sheet><v-sheet>x</v-sheet></v-sheet>\n', "a.vue", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<Paper>x</Paper>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
+});
+  // Shoelace and FAST name their card the same way.
+  assert.deepStrictEqual(scanSource('<s-card><s-card>x</s-card></s-card>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<fast-card><fast-card>x</fast-card></fast-card>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<s-card>x</s-card>\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
+
 test("img-no-alt accepts Angular [alt] bindings and Svelte {alt} shorthand", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<img [src]="u.avatar" [alt]="u.name">\n', "a.component.html"), []);

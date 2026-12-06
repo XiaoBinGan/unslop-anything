@@ -3054,14 +3054,17 @@ const rules = [
         // Shoelace's sl-card web component too (#342).
         // TDesign's t-card / TCard nest the same way (#343).
         // Chakra UI v3's Card.Root is the card itself; its Card.Header/Body/Footer parts are not (#305).
-        for (const m of matches(/<(Card\.Root|Card|IonCard|ion-card|VCard|v-card|mat-card|QCard|q-card|ElCard|el-card|NCard|n-card|ACard|a-card|p-card|nz-card|sl-card|TCard|t-card)(?=[\s/>])/, code)) {
+        // A card is a card however it is written, so a component card holding a class card, and a
+        // class card holding a component card, nest like one tag inside itself.
+        const cardTags = "(Card\\.Root|Card|IonCard|ion-card|VCard|v-card|mat-card|QCard|q-card|ElCard|el-card|NCard|n-card|ACard|a-card|p-card|nz-card|sl-card|s-card|SCard|fast-card|FastCard|Paper|Surface|v-sheet|VSheet|TCard|t-card)";
+        const cardName = new RegExp(`^${cardTags}$`);
+        const isCard = (name, attributes) => cardName.test(name) || isClassCard(name, attributes);
+        for (const m of matches(new RegExp(`<${cardTags}(?=[\\s/>])`), code)) {
           if (budget.spent > SCAN_BUDGET) break;
           const end = budgetedTagEnd(code, m.index + m[0].length, budget);
           if (end === -1) continue;
           if (/\/\s*$/.test(code.slice(m.index + m[0].length, end))) continue;
-          const tag = m[1];
-          const innerTags = tag === "t-card" || tag === "TCard" ? ["t-card", "TCard"] : [tag];
-          if (containsNestedTag(code, end + 1, tag, innerTags)) hits.push(m.index);
+          if (containsNestedTag(code, end + 1, m[1], isCard)) hits.push(m.index);
         }
         // Plain HTML and Tailwind write the card as a class (#414): Bootstrap's card, or
         // rounded + border/ring-1 + shadow/bg-card, the soft bordered box of tells.md section 6.
@@ -3071,7 +3074,7 @@ const rules = [
           if (end === -1) continue;
           const attributes = code.slice(m.index + m[0].length, end);
           if (/\/\s*$/.test(attributes) || !isClassCard(m[1], attributes)) continue;
-          if (containsNestedTag(code, end + 1, m[1], isClassCard)) hits.push(m.index);
+          if (containsNestedTag(code, end + 1, m[1], isCard)) hits.push(m.index);
         }
       } else if (stack === "xml") {
         // Android View cards: MaterialCardView and CardView, bare or fully qualified (#561).
