@@ -3457,10 +3457,15 @@ const rules = [
     id: "fixed-text-size",
     family: "accessibility",
     severity: "noticeable",
-    stacks: ["swift", "js", "dart", "xml", "kotlin"],
+    stacks: ["swift", "js", "dart", "xml", "kotlin", "css", "web"],
     message: "Text that ignores the user's text size setting.",
     fix: "Use platform text styles (.body, MaterialTheme.typography, textTheme) or scale custom sizes (relativeTo:, UIFontMetrics, sp). Then check the screen at the largest size.",
     find({ code, stack }) {
+      // A stylesheet turns the user's text size off with text-size-adjust: none, which
+      // iOS and Android both honour.
+      if (stack === "css" || stack === "web") {
+        return [...matches(/(?:-webkit-)?text-size-adjust\s*:\s*none\b/g, code)].map((m) => m.index);
+      }
       if (stack === "swift") {
         if (macOnlySwift(code)) return [];
         const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
