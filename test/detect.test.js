@@ -1407,6 +1407,33 @@ test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and cre
   }
 });
 
+test("transition-all flags a JSX transition prop set to all, not a named property list", () => {
+  const lines = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  // Chakra and Theme UI pass CSS straight through the transition prop, so
+  // transition="all 0.2s" animates every property just like the stylesheet form.
+  for (const src of [
+    '<Box transition="all 0.2s ease">x</Box>\n',
+    "<Box transition='all 200ms'>x</Box>\n",
+    '<Box transitionProperty="all">x</Box>\n',
+    '<Card transition="opacity 200ms, all 300ms">x</Card>\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  // A named property list stays quiet, and a Motion transition object is not a CSS value.
+  for (const src of [
+    '<Button transition="colors 200ms">x</Button>\n',
+    '<Button transition="transform 200ms, box-shadow 200ms">x</Button>\n',
+    '<Box transitionProperty="transform">x</Box>\n',
+    "<motion.div transition={{ duration: 0.2 }}>x</motion.div>\n",
+    '<Box transition="all-in-one 200ms">x</Box>\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("reduced-motion flags animations with no prefers-reduced-motion fallback (issue #72)", () => {
   // Only the reduced-motion rule: decorative-pulse (#383) reports bounce whether or not it is guarded.
   const reducedOnly = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion");
