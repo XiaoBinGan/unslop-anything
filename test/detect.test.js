@@ -1126,6 +1126,17 @@ test("horizontal={false} is still a vertical list", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => f.rule), ["unvirtualized-list"]);
 });
 
+test("unvirtualized-list flags a FlatList nested inside a plain ScrollView", () => {
+  const lines = (src, file = "List.tsx") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <SectionList sections={s} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal={false} data={s} renderItem={r} />\n</ScrollView>\n"), [1]);
+  // A horizontal row of chips is short, a FlatList on its own is virtualized, and a map is still the original case.
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal data={chips} renderItem={({item}) => <Chip item={item} />} />\n</ScrollView>\n"), []);
+  assert.deepStrictEqual(lines("<FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n"), []);
+  assert.deepStrictEqual(lines("<ScrollView>\n  {items.map(i => <Row item={i} />)}\n</ScrollView>\n"), [1]);
+});
+
 test("unvirtualized-list reads ScrollView props with tagEnd so arrows before horizontal stay quiet", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} horizontal>{chips.map((c) => <Chip key={c} />)}</ScrollView>\n"), []);
@@ -3900,6 +3911,29 @@ test("unverified-claim allows one adjective between the number and the noun", ()
   assert.deepStrictEqual(rulesFor("<p>Join 10 minutes early</p>\n"), []);
 });
 
+test("unverified-claim reads a count with a plus, k, K or M and no lead-in (issue #716)", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx").map((f) => f.rule);
+  // Issue #716 repro: the count stands alone under a logo wall or in a stat strip.
+  assert.deepStrictEqual(rulesFor("<p>10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 2M+ users worldwide</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<span>50K+ developers</span>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 500+ teams</p>\n"), ["unverified-claim"]);
+  // A lead-in is reported once, not twice.
+  assert.deepStrictEqual(rulesFor("<p>Join 10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  // Near misses: a plain count, a plan limit, and a count with no audience word.
+  assert.deepStrictEqual(rulesFor("<p>12 customers</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>3 users online</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 10k users</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 50+ members per workspace</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>10,000+ downloads</p>\n"), []);
+  // A quantifier with no noun after it is the same supplied social proof.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by thousands</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Loved by millions</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Used by hundreds</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Our teams ship weekly</p>\n"), []);
+
+});
+
 test("unverified-claim flags social proof without a number (issue #402)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro: all four lines are social proof with no number to check.
@@ -5753,6 +5787,48 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
   assert.deepStrictEqual(
     scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.01rem; }", "eyebrow.css"),
     [],
+  );
+});
+
+test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (issue #711)", () => {
+  const flagged = (source) =>
+    scanSource(source, "Dashboard.tsx").filter((f) => f.rule === "tracked-caps-label").length;
+
+  assert.strictEqual(
+    flagged('<Typography sx={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>Overview</Typography>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<span style={{ textTransform: 'uppercase', letterSpacing: '2px' }}>Overview</span>"),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<span style={{ textTransform: `uppercase`, letterSpacing: `.1rem` }}>Overview</span>"),
+    1,
+  );
+  assert.strictEqual(
+    flagged('<span style={{ textTransform: "uppercase", letterSpacing: "1px" }}>Overview</span>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 2 }}>Overview</Text>'),
+    1,
+  );
+
+  for (const spacing of ['"0.01em"', '"normal"', '"-0.02em"', '"0.5px"']) {
+    assert.strictEqual(
+      flagged(`<span style={{ textTransform: "uppercase", letterSpacing: ${spacing} }}>Overview</span>`),
+      0,
+      spacing,
+    );
+  }
+  assert.strictEqual(
+    flagged('<span style={{ textTransform: "none", letterSpacing: "0.1em" }}>Overview</span>'),
+    0,
+  );
+  assert.strictEqual(
+    flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 0.5 }}>Overview</Text>'),
+    0,
   );
 });
 
