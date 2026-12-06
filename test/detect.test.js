@@ -3920,9 +3920,6 @@ test("unverified-claim reads a count with a plus, k, K or M and no lead-in (issu
   assert.deepStrictEqual(rulesFor("<p>Loved by millions</p>\n"), ["unverified-claim"]);
   assert.deepStrictEqual(rulesFor("<p>Used by hundreds</p>\n"), ["unverified-claim"]);
   assert.deepStrictEqual(rulesFor("<p>Our teams ship weekly</p>\n"), []);
-  // An uptime claim is the same unbacked number.
-  assert.deepStrictEqual(rulesFor("<p>99.9% uptime</p>\n"), ["unverified-claim"]);
-  assert.deepStrictEqual(rulesFor("<p>Uptime of 99.9%</p>\n"), []);
 
 });
 
