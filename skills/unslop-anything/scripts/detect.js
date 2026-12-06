@@ -3782,7 +3782,10 @@ const rules = [
         // The name may be an identifier or a member chain, not only a literal:
         // `.custom(AppFont.semibold, size: 17)` is a fixed size too (issue #719).
         const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*(?:"[^"]*"|[\w.]+)\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
-        if (!/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
+        // adjustsFontForContentSizeCategory = false turns Dynamic Type off, so the file
+        // is not exempt: it is the same fixed size with the opt-out written down.
+        const adjustsOff = /adjustsFontForContentSizeCategory\s*=\s*false/.test(code);
+        if (adjustsOff || !/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
           // Issue #459: italic and monospaced system fonts take a fixed size too.
           // Issue #792: `UIFont` may be dropped when the type is known (`.systemFont(ofSize:`), but not after NSFont.
           for (const m of matches(/(?:UIFont|(?<![\w)\]]))\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);

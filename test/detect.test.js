@@ -9953,6 +9953,14 @@ test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads adjustsFontForContentSizeCategory = false", () => {
+  const rulesFor = (src) => scanSource(src, "Label.swift", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("label.adjustsFontForContentSizeCategory = false\nlabel.font = UIFont.systemFont(ofSize: 12)\n"), ["fixed-text-size"]);
+  // The opt-in keeps the file exempt, as before.
+  assert.deepStrictEqual(rulesFor("label.adjustsFontForContentSizeCategory = true\nlabel.font = UIFont.systemFont(ofSize: 12)\n"), []);
+  assert.deepStrictEqual(rulesFor("label.font = UIFont.systemFont(ofSize: 12)\n"), ["fixed-text-size"]);
+});
+
 test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
   const lines = (src) => scanSource(src, "Fixed.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
