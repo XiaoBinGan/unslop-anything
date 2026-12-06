@@ -3986,6 +3986,13 @@ const rules = [
           if (hasLetterSpacing) for (const index of capsItems) hits.push(bodyOffset + index);
         }
       }
+      // A Tailwind v3 sheet applies the same eyebrow from a class:
+      // @apply text-xs uppercase tracking-widest. Reading it like a class string
+      // keeps the table-header carve-outs out of scope, since the at-rule has
+      // no owner tag.
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\buppercase\b[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
+        hits.push(m.index);
+      }
       return hits;
     },
   },

@@ -9610,3 +9610,14 @@ test("entrance-everywhere reads Animate.css entrance classes (issue #790)", () =
   // One or two such elements stay quiet.
   assert.deepStrictEqual(entrances(sections("animate__animated animate__fadeInUp", "animate__animated animate__fadeInUp")), []);
 });
+
+test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () => {
+  const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
+  assert.deepStrictEqual(lines(".eyebrow {\n  @apply text-xs uppercase tracking-widest;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".eyebrow {\n  @apply uppercase tracking-[0.2em];\n}\n"), [2]);
+  // Uppercase without tracking, tracking without uppercase, and normal-case are not the eyebrow.
+  assert.deepStrictEqual(lines(".a {\n  @apply uppercase;\n}\n"), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply tracking-widest;\n}\n"), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply normal-case tracking-widest;\n}\n"), []);
+});
+
