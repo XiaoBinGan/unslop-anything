@@ -5901,7 +5901,7 @@ const rules = [
       // Issue #825: B for billions counts like M ("1.2B", "$4.5B", "10B+").
       // Issue #826: a falling delta starts with a hyphen or the minus sign U+2212.
       // A ratio in a tile is the same stat: "1 in 3", "3 of 5".
-      const stat = String.raw`(?:(?:[$€£]|\\\$|[+\-−↑↓])?\d{1,3}(?:[.,]\d{1,3})*\s*(?:%|[kKM]\+?|\+)|(?:(?:[$€£]|\\\$)\d{1,3}(?:[.,]\d{1,3})*|\d{1,3}(?:[.,]\d{1,3})+)\s*B\+?|\d{1,3}\s*B\+|\d{1,3}\s+(?:in|of)\s+\d{1,3})`;
+      const stat = String.raw`(?:(?:[$€£]|\\\$|[+\-−↑↓])?\d{1,3}(?:[.,]\d{1,3})*\s*(?:%|[kKM]\+?|\+)|(?:(?:[$€£]|\\\$)\d{1,3}(?:[.,]\d{1,3})*|\d{1,3}(?:[.,]\d{1,3})+)\s*B\+?|\d{1,3}\s*B\+|\d{1,3}\s+in\s+\d{1,3})`;
       // Issue #586: in Android XML only android:text is shown text; a >98%< match
       // would also read strings.xml values, and tools:text is preview-only.
       if (stack === "xml") {

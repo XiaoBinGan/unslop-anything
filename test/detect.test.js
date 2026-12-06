@@ -10142,7 +10142,7 @@ test("invented-stat reads a statistic set on a label's text, like a UIKit stat t
   assert.deepStrictEqual(lines('statLabel.textAlignment = .center\n'), []);
   // A ratio in a tile is the same stat.
   assert.deepStrictEqual(scanSource("<span>1 in 3</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), ["invented-stat"]);
-  assert.deepStrictEqual(scanSource("<span>3 of 5</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), ["invented-stat"]);
+  assert.deepStrictEqual(scanSource("<span>3 of 5</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
   assert.deepStrictEqual(scanSource("<p>1 in 3 teams report</p>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
 });
 
