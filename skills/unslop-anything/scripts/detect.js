@@ -5632,18 +5632,22 @@ const rules = [
       const hits = [];
       const edge = (i) => /[<>"`{}]/.test(code[i]) || (code[i] === "'" && !proseApostrophe(code, i));
       const answered = /\b(?:check(?:ing)?|contact|reach out|reload|refresh|restart|reconnect|(?:sign|log) (?:back in|in again)|go back|your (?:changes|work|data|draft|files?|progress) (?:is|are|was|were|has|have|will)|nothing (?:was|is|has been) lost|because|server|connection|offline|network|internet|timed out|expired|maintenance)\b/i;
+      // The same answer in the languages the dead-end lines are read in; \b does not sit
+      // in front of an umlaut or an accent, so these carry no word boundary.
+      const answeredOther = /revisa|inténtalo|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|请重试|重试|检查|联系|再試行|確認|接続/i;
       // "There was a problem" and "Something odd happened" are the same dead end, but only as a
       // UI string: the lookbehind keeps a sentence in prose ("If there was a problem, we log it")
       // out of it.
       // Include "Something has gone wrong" and "Something's gone wrong" (#822).
-      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone) wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|(?<=[>"'`{]\s{0,3})There was a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
+      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone) wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido|deu) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\bune erreur est survenue\b|\bquelque chose s[’']est mal pass[ée]\b|出错|发生错误|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There was a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         let start = m.index;
         while (start > 0 && m.index - start < 300 && !edge(start - 1)) start--;
         let end = m.index + m[0].length;
         while (end < code.length && end - m.index < 300 && !edge(end)) end++;
-        if (answered.test(`${code.slice(start, m.index)} ${code.slice(m.index + m[0].length, end)}`)) continue;
+        const around = `${code.slice(start, m.index)} ${code.slice(m.index + m[0].length, end)}`;
+        if (answered.test(around) || answeredOther.test(around)) continue;
         hits.push(m.index);
       }
       return hits;

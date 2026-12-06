@@ -450,6 +450,20 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error reads the non-English dead ends", () => {
+  const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
+  for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), ["oops-error"], line);
+  }
+  // A sentence that also says what to do is not a dead end.
+  assert.deepStrictEqual(rulesFor("<p>Algo salió mal. Revisa tu conexión.</p>\n"), []);
+  // Chinese and Japanese spell the same dead end without a word boundary at all.
+  assert.deepStrictEqual(rulesFor("<p>出错了</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>エラーが発生しました</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>出错了，请重试</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>エラーが発生しました。接続を確認してください</p>\n"), []);
+});
+
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
