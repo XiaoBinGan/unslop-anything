@@ -2838,7 +2838,9 @@ const rules = [
         if (!family || /^var\(|^(?:-apple-system|blinkmacsystemfont|system-ui|ui-[a-z-]+|serif|sans-serif|monospace|cursive|fantasy|math|emoji|inherit|initial|unset|revert|revert-layer)$/.test(family)) return;
         // Inter var, Inter Variable (@fontsource-variable/inter) and
         // InterVariable (Inter 4) name the same variable font (#575).
-        if (/^inter(?: var| ?variable)?$/.test(family)) inter.push(index);
+        // Inter Display is the same family cut for headings (#575). Inter Tight is a different
+        // optical size the existing test keeps out.
+        if (/^inter(?: var| ?variable| ?display)?$/.test(family)) inter.push(index);
         // A code/monospace font (JetBrains Mono, Fira Code, Source Code Pro, ...)
         // sets code blocks rather than pairing with Inter for page text (#831).
         else if (!/(?:^|[^\p{L}\p{M}\p{N}])(?:mono|code)(?:$|[^\p{L}\p{M}\p{N}])/u.test(family)) others.add(family);

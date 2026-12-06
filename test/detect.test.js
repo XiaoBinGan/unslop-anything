@@ -8782,6 +8782,14 @@ test("default-font counts a --font-* custom property as a second family (issue #
   assert.deepStrictEqual(rulesFor(":root { --font-size-base: 16px; --font-weight-bold: 700; --font-line-tight: 1.25; }\nbody { font-family: Inter, sans-serif; }\n", "a.css").length, 1);
 });
 
+test("default-font reads Inter Display as the same family", () => {
+  const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\n'), ["default-font"]);
+  // A second family is the pairing the rule lets through, and Inter Tight stays a near miss.
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\nh1 { font-family: Fraunces, serif; }\n'), []);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Tight", sans-serif; }\n'), []);
+});
+
 test("default-font counts Inter Variable and InterVariable as Inter (issue #575)", () => {
   const linesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "default-font").map((f) => f.line);
   // The repro from the issue: one font, reported once on the first Inter.
