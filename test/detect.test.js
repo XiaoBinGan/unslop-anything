@@ -6504,6 +6504,17 @@ test("keyboard-cover flags a bare TextInput on a screen file, not in a reusable 
   assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
 });
 
+test("keyboard-cover reads the Android manifest's soft input mode", () => {
+  const manifest = (mode) => `<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application>\n    <activity android:name=".Main"${mode ? ` android:windowSoftInputMode="${mode}"` : ""} />\n  </application>\n</manifest>\n`;
+  const rulesFor = (mode) => scanSource(manifest(mode), "AndroidManifest.xml", { kind: "mobile" }).map((f) => f.rule);
+  // adjustNothing lets the keyboard draw over the field; adjustResize is the mode the rule wants.
+  assert.deepStrictEqual(rulesFor("adjustNothing"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("stateHidden|adjustNothing"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("adjustPan"), []);
+  assert.deepStrictEqual(rulesFor("adjustResize"), []);
+  assert.deepStrictEqual(rulesFor(""), []);
+});
+
 test("keyboard-cover stays quiet for react-native-avoid-softinput (issue #306)", () => {
   const rulesFor = (src, file = "app/chat.tsx") => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
   const screen = (importLine, body) => [
@@ -6585,6 +6596,35 @@ test("keyboard-cover stays quiet when a screen calls a keyboard hook (issue #286
   assert.deepStrictEqual(rulesFor(screen("const insets = useSafeAreaInsets();")), [7]);
   assert.deepStrictEqual(rulesFor('import { useAnimatedKeyboard } from "react-native-reanimated";\n' + screen("const n = 1;")), [8]);
   assert.deepStrictEqual(rulesFor(screen("const k = useAnimatedKeyboardless();")), [7]);
+});
+
+test("keyboard-cover flags NativeBase and React Native Elements Input on a screen", () => {
+  const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+  const nativeBase = [
+    'import { Input, VStack } from "native-base";',
+    "",
+    "export default function Login() {",
+    "  return (",
+    "    <VStack>",
+    '      <Input value={email} onChangeText={setEmail} accessibilityLabel="Email" />',
+    "    </VStack>",
+    "  );",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(rulesFor(nativeBase, "app/login.tsx"), [6]);
+  assert.deepStrictEqual(rulesFor(nativeBase, "src/screens/LoginScreen.tsx"), [6]);
+  const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
+  assert.deepStrictEqual(rulesFor(kit("@rneui/themed"), "app/login.tsx"), [4]);
+  assert.deepStrictEqual(rulesFor(kit("@ui-kitten/components"), "app/login.tsx"), [4]);
+  // A keyboard that is already handled stays quiet with a kit Input too.
+  const handled = 'import { Input } from "native-base";\nimport { KeyboardAvoidingView } from "react-native";\n\nexport default function Login() {\n  return (\n    <KeyboardAvoidingView behavior="padding">\n      <Input accessibilityLabel="Email" />\n    </KeyboardAvoidingView>\n  );\n}\n';
+  assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
+  // shadcn/ui and Ant Design also ship an Input, and theirs never sits under a keyboard.
+  const web = 'import { Input } from "@/components/ui/input";\n\nexport default function Login() {\n  return <Input aria-label="Email" />;\n}\n';
+  assert.deepStrictEqual(rulesFor(web, "app/login.tsx"), []);
+  // The kit import alone is not an input, and a longer tag name is a different component.
+  const group = 'import { Input } from "native-base";\n\nexport default function Login() {\n  return <InputGroup accessibilityLabel="Email" />;\n}\n';
+  assert.deepStrictEqual(rulesFor(group, "app/login.tsx"), []);
 });
 
 test("clickable-div flags Angular (click) and Alpine x-on:click handlers", () => {
