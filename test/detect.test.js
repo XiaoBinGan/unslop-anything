@@ -3234,6 +3234,15 @@ test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => 
   assert.deepStrictEqual(rulesFor('<input className="focus-visible:outline-hidden focus-visible:ring-2" />\n'), []);
 });
 
+test("focus-removed flags an outline drawn with a transparent color", () => {
+  const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  assert.deepStrictEqual(rulesFor(".btn:focus {\n  outline: 2px solid transparent;\n}\n"), [2]);
+  assert.deepStrictEqual(rulesFor(".btn:focus {\n  outline-color: transparent;\n}\n"), [2]);
+  // A later opaque color, or a ring in the same focus rule, is the replacement.
+  assert.deepStrictEqual(rulesFor(".btn:focus {\n  outline: 2px solid transparent;\n  outline-color: #2563eb;\n}\n"), []);
+  assert.deepStrictEqual(rulesFor(".btn:focus {\n  outline: none;\n}\n"), [2]);
+});
+
 test("focus-removed treats Tailwind's outline-0 like outline-none (issue #283)", () => {
   const rulesFor = (src, file = "Search.tsx") => scanSource(src, file).map((f) => f.rule);
   // Issue #283 repro:

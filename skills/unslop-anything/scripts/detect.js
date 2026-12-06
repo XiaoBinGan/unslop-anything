@@ -5345,6 +5345,14 @@ const rules = [
       // Setting the width to zero (`outline-width: 0` in CSS, `outlineWidth: 0`
       // in a JS style object, #263) hides the focus ring just the same.
       for (const m of matches(/(?:outline-width|outlineWidth)\s*:\s*["']?0(?:px)?(?![.\d])\b["']?/, code)) removals.push(m.index);
+      // An outline painted with a transparent color is drawn but invisible, so it hides the
+      // focus ring like `outline: none` does: `outline: 2px solid transparent` and
+      // `outline-color: transparent`.
+      const invisible = new Set();
+      for (const m of matches(/\boutline(?:-color|Color)?\s*:\s*[^;{}]*\btransparent\b/i, code)) {
+        removals.push(m.index);
+        invisible.add(m.index);
+      }
       // A removal in a stylesheet rule is judged by that rule, not by the
       // file (#496): a focus rule may draw its own ring, and a :focus-visible
       // rule only covers the element it styles. A removal anywhere else
@@ -5382,6 +5390,11 @@ const rules = [
       // names a style: `outline: 2px` alone resets the style to none.
       const restoresOutline = (at, end) => {
         const tail = code.slice(at + 1, end);
+        // A transparent outline hides the ring only while no later declaration gives it a color.
+        if (/^\s*outline(?:-color|Color)?\s*:\s*[^;{}]*\btransparent\b/i.test(code.slice(at, end))) {
+          const color = [...tail.matchAll(/\boutline-color\s*:\s*([^;]*)/gi)].pop();
+          if (color && !/\btransparent\b/i.test(color[1])) return true;
+        }
         const later = /\boutline\s*:\s*([^;]*)/i.exec(tail);
         if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) return true;
         const last = (re) => [...tail.matchAll(re)].pop();
