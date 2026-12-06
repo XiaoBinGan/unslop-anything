@@ -2990,9 +2990,9 @@ const rules = [
       for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
         const c = m[0];
         if (!/\brounded-full\b/.test(c) || /\banimate-spin\b/.test(c)) continue;
-        const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
-        const both = new RegExp(`\\bw-${dim}`).test(c) && new RegExp(`\\bh-${dim}`).test(c);
-        const size = new RegExp(`\\bsize-${dim}`).test(c);
+        const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
+        const both = new RegExp(`(?<![\\w:-])w-${dim}`).test(c) && new RegExp(`(?<![\\w:-])h-${dim}`).test(c);
+        const size = new RegExp(`(?<![\\w:-])size-${dim}`).test(c);
         if (both || size) hits.push(m.index);
       }
       const hasCssTemplates = stack === "js" && code.includes("`") && /\b(?:css|styled)\b/.test(code);
