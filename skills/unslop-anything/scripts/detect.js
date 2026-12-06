@@ -5179,12 +5179,15 @@ const rules = [
       // `configuration?.title` and a variable declared from `UIButton.Configuration.<style>()`
       // in the same file (issue #846).
       const configVars = new Set([...code.matchAll(/\b(?:let|var)\s+(\w+)[^=\n]*=\s*UIButton\.Configuration\.\w+\s*\(/g)].map((c) => c[1]));
-      const hits = [...matches(/(?:title|label|text)\s*[=:]\s*\{?\s*["'](?:Submit|Click here|Tap here)["']/i, code)]
+      const hits = [...matches(/(?:title|label|text)\s*[=:]\s*\{?\s*["'](?:Submit|Click here|Tap here|Get started|Start now)["']/i, code)]
         .filter((m) => {
           const before = code.slice(Math.max(0, m.index - 80), m.index);
           const receiver = /(\w+)\s*[?!]*\s*\.\s*$/.exec(before);
           if (receiver) {
             if (receiver[1] === "configuration") {
+              // A local named `configuration` is the same declaration as `config`
+              // and counts on its own (issue #900).
+              if (configVars.has("configuration")) return true;
               const owner = /(\w+)\s*[?!]*\s*\.\s*configuration\s*[?!]*\s*\.\s*$/.exec(before);
               return !!owner && /(?:button|btn)$/i.test(owner[1]);
             }
@@ -5206,7 +5209,7 @@ const rules = [
       // This walk has its own budget, so unclosed tags here cannot stop the
       // <input> and native branches below.
       const tagBudget = { spent: 0 };
-      const labels = [...matches(/>\s*(?:Submit|Click here|Tap here)\s*</i, code)];
+      const labels = [...matches(/>\s*(?:Submit|Click here|Tap here|Get started|Start now)\s*</i, code)];
       if (labels.length) {
         const buttonTag = /<(\/?)(a|button|Link|NavLink|RouterLink|router-link|Pressable|Touchable\w*|[A-Za-z][\w.:-]*?(?:button|btn))(?=[\s/>])/gi;
         const events = [];
@@ -5264,7 +5267,7 @@ const rules = [
         const typeValue = type ? (type[1] ?? type[2] ?? type[3] ?? type[4] ?? type[5] ?? type[6]) : null;
         if (
           typeValue &&
-          /(?<![\w-])value\s*=\s*(?:\{\s*(["'`])(?:Submit|Click here|Tap here)\1\s*\}|(["'])(?:Submit|Click here|Tap here)\2|Submit(?=\s|\/?$))/i.test(tag)
+          /(?<![\w-])value\s*=\s*(?:\{\s*(["'`])(?:Submit|Click here|Tap here|Get started|Start now)\1\s*\}|(["'])(?:Submit|Click here|Tap here|Get started|Start now)\2|Submit(?=\s|\/?$))/i.test(tag)
         ) {
           hits.push(m.index);
           continue;
