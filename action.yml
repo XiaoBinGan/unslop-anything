@@ -30,14 +30,20 @@ runs:
   steps:
     - id: detect
       shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_PLATFORM: ${{ inputs.platform }}
+        INPUT_SARIF: ${{ inputs.sarif }}
       run: |
         set +e
-        args=(${{ inputs.path }} --fail-on "${{ inputs.fail-on }}")
-        if [ -n "${{ inputs.platform }}" ]; then
-          args+=(--platform "${{ inputs.platform }}")
+        read -ra args <<< "$INPUT_PATH"
+        args+=(--fail-on "$INPUT_FAIL_ON")
+        if [ -n "$INPUT_PLATFORM" ]; then
+          args+=(--platform "$INPUT_PLATFORM")
         fi
-        if [ -n "${{ inputs.sarif }}" ]; then
-          args+=(--sarif "${{ inputs.sarif }}")
+        if [ -n "$INPUT_SARIF" ]; then
+          args+=(--sarif "$INPUT_SARIF")
         fi
         report=$(mktemp)
         node "$GITHUB_ACTION_PATH/skills/unslop-anything/scripts/detect.js" "${args[@]}" 2>&1 | tee "$report"
