@@ -3386,7 +3386,7 @@ const rules = [
         // answer, so the search resumes at the stop instead of rereading the line from each one (#611).
         const head = /\bScrollView\b/g;
         const stop = /[{\n]/g;
-        const body = /\{\s*(VStack|ForEach)\b/y;
+        const body = /\{\s*(VStack|ForEach|List)\b/y;
         for (let h; (h = head.exec(code)); ) {
           if (spent > SCAN_BUDGET) break;
           stop.lastIndex = head.lastIndex;
@@ -3399,6 +3399,11 @@ const rules = [
           if (!b) continue;
           head.lastIndex = body.lastIndex;
           if (b[1] === "ForEach" && /\.horizontal\b/.test(code.slice(h.index, body.lastIndex))) continue;
+          // A List carries its own scroll view, so nesting it in a ScrollView scrolls twice.
+          if (b[1] === "List") {
+            hits.push(h.index);
+            continue;
+          }
           const open = s.index;
           const close = closeOf(code, open);
           spent += close - open;
@@ -3448,6 +3453,9 @@ const rules = [
             continue;
           }
           if (/children:/.test(body) && eagerDartChildren(body)) hits.push(m.index);
+          // A ListView inside a SingleChildScrollView scrolls twice and hands the inner list
+          // unbounded height, so every row is laid out at once.
+          if (m[0].startsWith("SingleChildScrollView") && /\bListView(?:\.(?:builder|separated|custom))?\s*\(/.test(body)) hits.push(m.index);
         }
       }
       return hits;

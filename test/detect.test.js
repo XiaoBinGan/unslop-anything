@@ -4184,6 +4184,18 @@ test("glow-shadow flags boxShadow and textShadow in JS style objects (#251)", ()
   assert.deepStrictEqual(scanSource(`<div style={{ boxShadow: "0 1px 2px rgba(0, 0, 0, 0.1)", color: "#7c3aed" }} />\n`, "a.tsx").filter((f) => f.rule === "glow-shadow"), []);
 });
 
+test("unvirtualized-list flags a native list nested in its own scroll view", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  // A List carries its own scroll view, and a ListView inside a SingleChildScrollView scrolls twice.
+  assert.deepStrictEqual(rulesFor("ScrollView {\n  List(items) { item in Row(item: item) }\n}\n", "Feed.swift"), ["unvirtualized-list"]);
+  assert.deepStrictEqual(rulesFor('SingleChildScrollView(\n  child: ListView(children: [Text("a"), Text("b")]),\n)\n', "feed.dart"), ["unvirtualized-list"]);
+  assert.deepStrictEqual(rulesFor('SingleChildScrollView(\n  child: ListView.builder(itemCount: 50, itemBuilder: (c, i) => Row(i)),\n)\n', "feed.dart"), ["unvirtualized-list"]);
+  // A list on its own is virtualized, and a Column inside the scroll view is fine.
+  assert.deepStrictEqual(rulesFor("List(items) { item in Row(item: item) }\n", "Feed.swift"), []);
+  assert.deepStrictEqual(rulesFor('ListView(children: [Text("a")])\n', "feed.dart"), []);
+  assert.deepStrictEqual(rulesFor('SingleChildScrollView(\n  child: Column(children: [Text("a")]),\n)\n', "feed.dart"), []);
+});
+
 test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's example line, plus the group- prefix variant.
