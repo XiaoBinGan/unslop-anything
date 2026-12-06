@@ -5075,7 +5075,7 @@ const rules = [
       // game-changing and game-changers are as common as game-changer (#717). The plural needs
       // the hyphen or space, so the one-word "Gamechangers" stays a name.
       // unleash and elevate your are read in every form: unleashed, unleashing, elevating your (#785).
-      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
+      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutionary\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
