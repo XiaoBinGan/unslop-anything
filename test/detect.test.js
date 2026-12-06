@@ -1231,6 +1231,15 @@ test("Less stylesheets are scanned like CSS", () => {
   assert.deepStrictEqual(scanSource(less, "styles.scss").map((f) => f.rule), ["hover-only", "transition-all", "hover-scale"]);
 });
 
+test("vague-button flags repeated native labels in SwiftUI and Compose (issue #985, #986)", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('Button("Learn more") { open(1) }\nButton("Learn more") { open(2) }\n', "Row.swift"), ["vague-button", "vague-button"]);
+  assert.deepStrictEqual(rulesFor('TextButton(onClick = g) { Text("Learn more") }\nTextButton(onClick = g) { Text("Learn more") }\n', "Row.kt"), ["vague-button", "vague-button"]);
+  // One label, a real purpose, and an accessibility label stay quiet.
+  assert.deepStrictEqual(rulesFor('Button("Learn more") { open(1) }\n', "Row.swift"), []);
+  assert.deepStrictEqual(rulesFor('Button("Learn more") { open(1) }.accessibilityLabel("About sync")\nButton("Learn more") { open(2) }.accessibilityLabel("About logs")\n', "Row.swift"), []);
+});
+
 test("vague-button leaves Submit in headings and plain text alone (issue #501)", () => {
   const rulesFor = (src, kind = "web") => scanSource(src, "a.tsx", { kind }).map((f) => f.rule);
   // The issue's repro: not a button or link, so quiet.

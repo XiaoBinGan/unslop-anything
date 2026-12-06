@@ -6063,6 +6063,16 @@ const rules = [
         }
         vagueLabels.push(m.index);
       }
+      // The same row on native screens: SwiftUI's Button("Learn more") and Compose's
+      // Text("Learn more"), where the label is a string argument rather than node text
+      // (#985, #986). The family is counted per file like the web labels.
+      for (const m of matches(/\bButton\s*\(\s*"(Learn more|Read more|See more|Details|More)"|\bText\s*\(\s*"(Learn more|Read more|See more|Details|More)"\s*\)/gi, code)) {
+        const label = m[1] ?? m[2];
+        // An aria-label or a trailing sr-only text next to the call still gives the purpose.
+        const around = code.slice(Math.max(0, m.index - 200), m.index + m[0].length + 200);
+        if (/aria-label|accessibilityLabel|contentDescription|sr-only|visually-hidden/.test(around)) continue;
+        if (label) vagueLabels.push(m.index);
+      }
       if (vagueLabels.length >= 2) hits.push(...vagueLabels);
       return hits;
     },
