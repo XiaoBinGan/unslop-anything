@@ -424,6 +424,15 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error reads a dead-end problem line in a UI string only", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<Text>Something odd happened</Text>\n"), ["oops-error"]);
+  // The same words in a sentence, and a line that says what to do next, stay quiet.
+  assert.deepStrictEqual(rulesFor("<p>If there was a problem with the upload, we log it.</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>There was a problem. Check your connection.</p>\n"), []);
+});
+
 test("oops-error ignores Kotlin throw and Timber logs (issue #457)", () => {
   assert.deepStrictEqual(scanSource('throw IllegalStateException("Something went wrong")\n', "Main.kt"), []);
   assert.deepStrictEqual(scanSource('Timber.e("Something went wrong")\n', "Main.kt"), []);
