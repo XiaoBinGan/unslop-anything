@@ -7603,6 +7603,16 @@ test("default-font flags Inter as the only font on a website", () => {
   assert.deepStrictEqual(linesFor("@import url('https://fonts.googleapis.com/css2?family=Inter');\nbody { font-family: Inter, sans-serif; }\nh1 { font-family: Inter; }\n", "a.css"), [1]);
 });
 
+test("default-font reads a Sass variable and a preloaded gstatic file", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("$font-body: Inter, sans-serif;\n", "theme.scss"), ["default-font"]);
+  assert.deepStrictEqual(rulesFor('<link rel="preload" href="https://fonts.gstatic.com/s/inter/v13/x.woff2" as="font">\n', "index.html"), ["default-font"]);
+  // Another family is not Inter, and a pairing stays quiet.
+  assert.deepStrictEqual(rulesFor("$font-body: Poppins, sans-serif;\n", "theme.scss"), []);
+  assert.deepStrictEqual(rulesFor('<link rel="preload" href="https://fonts.gstatic.com/s/roboto/v30/x.woff2" as="font">\n', "index.html"), []);
+  assert.deepStrictEqual(rulesFor("@import url(https://fonts.googleapis.com/css2?family=Inter&family=Roboto);\n", "a.css"), []);
+});
+
 test("default-font counts a --font-* custom property as a second family (issue #477)", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "default-font");
   // A display face in a --font-* variable is a pairing with Inter.
