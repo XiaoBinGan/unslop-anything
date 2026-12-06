@@ -2426,7 +2426,7 @@ function ownScrollViewMaps(code, from, budget) {
         // out every row at once (the "VirtualizedLists should never be nested" warning).
         const nested = [...matches(/<(?:FlatList|VirtualizedList|SectionList|FlashList)\b/g, body)].some((list) => {
           const end = budgetedTagEnd(body, list.index + list[0].length, budget);
-          return end !== -1 && !/\bhorizontal\b/.test(body.slice(list.index, end));
+          return end !== -1 && !/\bhorizontal\b(?!\s*=\s*\{\s*false\s*\})/.test(body.slice(list.index, end));
         });
         return mapped || nested || mapsToList(body, true);
       }

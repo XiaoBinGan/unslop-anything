@@ -1115,6 +1115,7 @@ test("unvirtualized-list flags a FlatList nested inside a plain ScrollView", () 
   const lines = (src, file = "List.tsx") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
   assert.deepStrictEqual(lines("<ScrollView>\n  <SectionList sections={s} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal={false} data={s} renderItem={r} />\n</ScrollView>\n"), [1]);
   // A horizontal row of chips is short, a FlatList on its own is virtualized, and a map is still the original case.
   assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal data={chips} renderItem={({item}) => <Chip item={item} />} />\n</ScrollView>\n"), []);
   assert.deepStrictEqual(lines("<FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n"), []);
