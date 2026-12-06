@@ -3647,6 +3647,22 @@ const rules = [
     },
   },
   {
+    // A breadcrumb trail is a website pattern: a phone screen shows the page title
+    // and a back button, not the path to it (tells.md, "Website in a phone").
+    // React, Compose, Flutter and SwiftUI libraries all call the trail Breadcrumbs.
+    id: "breadcrumbs-in-app",
+    family: "native-fit",
+    severity: "minor",
+    stacks: ["js", "kotlin", "swift", "dart"],
+    platforms: ["mobile", "universal"],
+    message: "Breadcrumbs in a phone app.",
+    fix: "Show the page title and a plain back button. A trail of links belongs to a website.",
+    find({ code }) {
+      // Ant Design and some wrappers spell it singular, <Breadcrumb>.
+      return [...matches(/<Breadcrumbs?\b|\bBreadcrumbs?\s*[({]/, code)].map((m) => m.index);
+    },
+  },
+  {
     id: "hover-only",
     family: "native-fit",
     severity: "minor",

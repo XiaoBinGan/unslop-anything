@@ -79,6 +79,20 @@ test("every rule has a fixture that triggers it", () => {
   for (const rule of rules) assert.ok(all.has(rule.id), `no fixture for ${rule.id}`);
 });
 
+test("breadcrumbs-in-app flags a breadcrumb trail in a phone app", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<Breadcrumbs items={items} />\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor('Breadcrumbs { Text("Home") }\n', "a.kt"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor('Breadcrumbs(children: [Text("Home")])\n', "a.dart"), ["breadcrumbs-in-app"]);
+  // A website shows the trail, and a lower-case variable is not the component.
+  assert.deepStrictEqual(scanSource("<Breadcrumbs items={items} />\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(rulesFor("const breadcrumbs = [];\n", "a.tsx"), []);
+  // Ant Design spells the component in the singular.
+  assert.deepStrictEqual(scanSource("<Breadcrumb items={items} />\n", "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(scanSource("const breadcrumb = [];\n", "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
+
+});
+
 test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => {
   const flagged = [
     "VStack { }.ignoresSafeArea(.all)",
