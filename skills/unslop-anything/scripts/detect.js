@@ -3672,7 +3672,7 @@ const rules = [
     id: "keyboard-cover",
     family: "interaction",
     severity: "minor",
-    stacks: ["js", "dart"],
+    stacks: ["js", "dart", "xml"],
     platforms: ["mobile", "universal"],
     message: "Screen with a text input and no keyboard handling. The keyboard may cover the field.",
     fix: "Use KeyboardAvoidingView, automaticallyAdjustKeyboardInsets, or the project's keyboard library, and set keyboardShouldPersistTaps on the scroll view. In Flutter, leave Scaffold's resizeToAvoidBottomInset on, or pad the body by MediaQuery.viewInsetsOf(context).bottom. Check it on a small phone.",
@@ -3684,6 +3684,12 @@ const rules = [
         if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
         if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
         return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
+      }
+      // Android decides this in the manifest: adjustNothing lets the keyboard draw over the
+      // field, and adjustPan scrolls the whole window instead of resizing. adjustResize is
+      // the default the rule wants, and adjustNothing is the one that hides the field.
+      if (stack === "xml") {
+        return [...matches(/android:windowSoftInputMode\s*=\s*["'](?:adjustNothing|adjustPan)\b/, code)].map((m) => m.index);
       }
       const input = /<TextInput\b/.exec(code);
       if (!input) return [];

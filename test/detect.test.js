@@ -5758,6 +5758,16 @@ test("keyboard-cover flags a bare TextInput on a screen file, not in a reusable 
   assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
 });
 
+test("keyboard-cover reads the Android manifest's soft input mode", () => {
+  const manifest = (mode) => `<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application>\n    <activity android:name=".Main"${mode ? ` android:windowSoftInputMode="${mode}"` : ""} />\n  </application>\n</manifest>\n`;
+  const rulesFor = (mode) => scanSource(manifest(mode), "AndroidManifest.xml", { kind: "mobile" }).map((f) => f.rule);
+  // adjustNothing lets the keyboard draw over the field; adjustResize is the mode the rule wants.
+  assert.deepStrictEqual(rulesFor("adjustNothing"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("adjustPan"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("adjustResize"), []);
+  assert.deepStrictEqual(rulesFor(""), []);
+});
+
 test("keyboard-cover stays quiet for react-native-avoid-softinput (issue #306)", () => {
   const rulesFor = (src, file = "app/chat.tsx") => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
   const screen = (importLine, body) => [
