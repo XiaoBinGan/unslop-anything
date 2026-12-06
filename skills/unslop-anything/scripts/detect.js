@@ -5397,7 +5397,7 @@ const rules = [
       // UI string: the lookbehind keeps a sentence in prose ("If there was a problem, we log it")
       // out of it.
       // Include "Something has gone wrong" and "Something's gone wrong" (#822).
-      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone) wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|(?<=[>"'`{]\s{0,3})There (?:was|is) a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
+      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone) wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|(?<=[>"'`{]\s{0,3})There was a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         let start = m.index;
