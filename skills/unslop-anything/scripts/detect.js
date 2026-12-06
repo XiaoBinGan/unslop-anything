@@ -4470,6 +4470,22 @@ const rules = [
         }
         if (ownAttribute(m.index)) add(m.index);
       }
+      // GSAP: gsap.from(el, { opacity: 0, y: 20 }) and gsap.fromTo(el, { ... }, ...)
+      // start from that state, so the first object argument is an entrance when
+      // it hides the element and moves it. The `to` object of fromTo is not read.
+      const gsapBudget = { spent: 0 };
+      for (const m of matches(/\bgsap\.(?:from|fromTo)\s*\(/, code)) {
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        if (close === -1) continue;
+        gsapBudget.spent += close - open;
+        if (gsapBudget.spent > SCAN_BUDGET) break;
+        for (const arg of expressionItems(code, open + 1, close - 1)) {
+          if (!/^\s*\{/.test(arg)) continue;
+          if (entranceObject(arg)) add(m.index);
+          break;
+        }
+      }
       // React Native Reanimated (#754): entering={FadeInDown.delay(100)} and the
       // other fade, slide and zoom entrances, with or without modifiers. exiting=
       // and layout= do not count, and only a real attribute of its tag does.

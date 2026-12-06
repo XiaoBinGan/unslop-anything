@@ -7961,6 +7961,17 @@ test("entrance-everywhere reads Vue's v-motion from @vueuse/motion (issue #587)"
   );
 });
 
+test("entrance-everywhere reads a GSAP from() entrance", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  // Three sections that start hidden and moved, one call each.
+  assert.deepStrictEqual(rulesFor("gsap.from(a, { opacity: 0, y: 20 });\ngsap.from(b, { opacity: 0, y: 20 });\ngsap.from(c, { opacity: 0, y: 20 });\n"), ["entrance-everywhere"]);
+  assert.deepStrictEqual(rulesFor("gsap.fromTo(a, { opacity: 0, y: 24 }, { opacity: 1, y: 0 });\ngsap.fromTo(b, { opacity: 0, y: 24 }, { opacity: 1, y: 0 });\ngsap.fromTo(c, { opacity: 0, y: 24 }, { opacity: 1, y: 0 });\n"), ["entrance-everywhere"]);
+  // Two entrances are a choice, not a habit, and an animation that leaves a visible element alone is not one.
+  assert.deepStrictEqual(rulesFor("gsap.from(a, { opacity: 0, y: 20 });\ngsap.from(b, { opacity: 0, y: 20 });\n"), []);
+  assert.deepStrictEqual(rulesFor("gsap.to(a, { opacity: 0, y: 20 });\ngsap.to(b, { opacity: 0, y: 20 });\ngsap.to(c, { opacity: 0, y: 20 });\n"), []);
+  assert.deepStrictEqual(rulesFor("gsap.from(a, { opacity: 0 });\ngsap.from(b, { opacity: 0 });\ngsap.from(c, { opacity: 0 });\n"), []);
+});
+
 test("entrance-everywhere reads Motion for Vue's bound :initial on <motion.*> (issue #629)", () => {
   const entrances = (sections, file = "Landing.vue") =>
     scanSource(`<template>\n${sections.map((s) => `  ${s}`).join("\n")}\n</template>\n`, file, { kind: "web" })
