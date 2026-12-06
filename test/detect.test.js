@@ -7216,6 +7216,18 @@ test("drawer-nav catches the Drawer from react-native-drawer-layout (issue #745)
   assert.deepStrictEqual(drawerLines('import { Drawer } from "react-native-drawer-layout-extra";\n'), []);
 });
 
+test("decorative-pulse reads a Tailwind @apply line in a stylesheet", () => {
+  const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  assert.deepStrictEqual(lines(".skel {\n  @apply animate-pulse;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".badge {\n  @apply animate-bounce;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".dot {\n  @apply animate-ping;\n}\n"), [2]);
+  // A skeleton keeps its pulse, by class name or by its neutral shape.
+  assert.deepStrictEqual(lines(".skeleton-card {\n  @apply animate-pulse;\n}\n"), []);
+  assert.deepStrictEqual(lines(".a {\n  @apply animate-pulse bg-gray-200;\n}\n"), []);
+  // Another utility on the same line is not a loop.
+  assert.deepStrictEqual(lines(".a {\n  @apply transition-all;\n}\n"), []);
+});
+
 test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not spinners (issue #383)", () => {
   const pulse = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.rule);
   // Tailwind bounce is reported like ping, guarded or not.

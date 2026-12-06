@@ -4213,6 +4213,18 @@ const rules = [
         if (isSkeletonPulse(code, m, file)) continue;
         hits.push(m.index);
       }
+      // A Tailwind v3 sheet applies the loop from a class string: @apply animate-pulse
+      // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
+      // its pulse, and the skeleton shapes above stay quiet the same way.
+      if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
+        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:pulse|ping|bounce)\b[^;{}\n]*/g, code)) {
+          if (isSkeletonPulse(code, m, file)) continue;
+          const back = code.slice(Math.max(0, m.index - 200), m.index);
+          const selector = back.slice(back.lastIndexOf("}") + 1);
+          if (/skeleton/i.test(selector) || /skeleton/i.test(path.basename(file || ""))) continue;
+          hits.push(m.index);
+        }
+      }
       // Plain CSS (#383): a rule whose animation loops forever on a decorative
       // keyframe name. Spinners and loaders are left alone. Guards do not matter here.
       // The lookbehind keeps a match from starting mid-rule, so a long line with no
