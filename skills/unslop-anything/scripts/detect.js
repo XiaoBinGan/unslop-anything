@@ -3748,11 +3748,36 @@ const rules = [
           hits.push(m.index);
         }
       }
+      // A letter-spacing longhand above the CSS threshold: 0.05em, or 1px.
+      const trackedSpacing = /letter-spacing:\s*(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px)/;
+      // The CSS declaration block that holds a property: from the nearest "{"
+      // or template backtick to the nearest "}" or backtick. A styled-components
+      // or Emotion tagged template carries plain kebab-case CSS inside a .tsx
+      // file, and the same eyebrow in a .css rule is already reported below.
+      const declBlock = (index) => {
+        const from = Math.max(0, code.lastIndexOf("{", index), code.lastIndexOf("`", index));
+        const stops = [code.indexOf("}", index), code.indexOf("`", index)].filter((i) => i !== -1);
+        return code.slice(from, stops.length ? Math.min(...stops) : undefined);
+      };
       if (stack === "js") {
+        // A spacing written as a string ("0.1em") is the same track as the number 0.9.
+        const trackedString = /letterSpacing\s*:\s*["'](?:0\.[1-9]\d*|[1-9][\d.]*)(?:em|rem|px)["']/;
         for (const m of matches(/textTransform:\s*["']uppercase["']/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           const ls = /letterSpacing:\s*(\d+(?:\.\d+)?)/.exec(around);
-          if (ls && +ls[1] >= 0.8) hits.push(m.index);
+          if ((ls && +ls[1] >= 0.8) || trackedString.test(around)) hits.push(m.index);
+        }
+        // Chakra and Theme UI take the same style as props:
+        // <Text textTransform="uppercase" letterSpacing="0.1em">.
+        for (const m of matches(/textTransform\s*=\s*["']uppercase["']/g, code)) {
+          const around = code.slice(Math.max(0, m.index - 200), m.index + 200);
+          if (/letterSpacing\s*=\s*["'](?:0\.[1-9]\d*|[1-9][\d.]*)(?:em|rem|px)["']/.test(around)) hits.push(m.index);
+        }
+        // The kebab-case spelling of the same two properties in a CSS-in-JS
+        // template. Reading only the one declaration block keeps the spacing of
+        // a following template from lending its value to this one.
+        for (const m of matches(/text-transform:\s*uppercase/, code)) {
+          if (trackedSpacing.test(declBlock(m.index))) hits.push(m.index);
         }
         // MUI's Typography variant="overline" is the built-in tracked-caps eyebrow (#789). The
         // same tag may turn the style off with sx textTransform none or letterSpacing 0.
@@ -3849,7 +3874,7 @@ const rules = [
           const isHeaderMember = (member) => hasTheadType(member) || lastSegmentIsTh(member);
           const members = splitCssValue(selector, ",").filter(Boolean);
           if (members.length > 0 && members.every(isHeaderMember)) continue;
-          if (/letter-spacing:\s*(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px)/.test(block)) hits.push(m.index);
+          if (trackedSpacing.test(block)) hits.push(m.index);
         }
       }
       if (stack === "swift") {

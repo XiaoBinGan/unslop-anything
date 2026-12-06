@@ -5207,6 +5207,16 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
   );
 });
 
+test("tracked-caps-label reads a prop string and an sx string spacing", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.1em">Features</Text>\n'), ["tracked-caps-label"]);
+  assert.deepStrictEqual(rulesFor('<Typography sx={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>Features</Typography>\n'), ["tracked-caps-label"]);
+  assert.deepStrictEqual(rulesFor('<Typography sx={{ textTransform: "uppercase", letterSpacing: 0.9 }}>Features</Typography>\n'), ["tracked-caps-label"]);
+  // A small spacing and a label with no uppercase are not the eyebrow.
+  assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.02em">Features</Text>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Text letterSpacing="0.1em">Features</Text>\n'), []);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
@@ -5227,6 +5237,40 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
   );
   assert.deepStrictEqual(
     scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.01rem; }", "eyebrow.css"),
+    [],
+  );
+});
+
+test("tracked-caps-label reads kebab-case CSS in a CSS-in-JS template", () => {
+  const lines = (src, file = "Eyebrow.tsx") => scanSource(src, file)
+    .filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
+
+  // styled-components and Emotion keep the eyebrow's plain CSS in a tagged
+  // template, where the .css branch never reads it.
+  assert.deepStrictEqual(
+    lines("const Eyebrow = styled.span`\n  text-transform: uppercase;\n  letter-spacing: 0.12em;\n`;\n"),
+    [2],
+  );
+  assert.deepStrictEqual(
+    lines("const label = css`\n  text-transform: uppercase;\n  letter-spacing: 1px;\n`;\n"),
+    [2],
+  );
+  assert.deepStrictEqual(
+    lines("export default () => (<div><style jsx>{`.eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }`}</style></div>);"),
+    [1],
+  );
+
+  // No spacing, spacing under the CSS threshold, and the spacing of a following
+  // template all stay quiet.
+  assert.deepStrictEqual(lines("const A = styled.p`\n  text-transform: uppercase;\n`;\n"), []);
+  assert.deepStrictEqual(lines("const A = styled.p`\n  text-transform: uppercase;\n  letter-spacing: 0.02em;\n`;\n"), []);
+  assert.deepStrictEqual(
+    lines("const A = styled.p`\n  text-transform: uppercase;\n`;\nconst B = styled.p`\n  letter-spacing: 0.1em;\n`;\n"),
+    [],
+  );
+  // A React Native style object keeps its bare number and its own threshold.
+  assert.deepStrictEqual(
+    lines('const s = StyleSheet.create({ eyebrow: { textTransform: "uppercase", letterSpacing: 0.5 } });\n'),
     [],
   );
 });
