@@ -3406,20 +3406,21 @@ const rules = [
         }
       }
       if (stack === "kotlin") {
-        for (const m of matches(/\bColumn\s*\(/, code)) {
+        for (const m of matches(/\b(?:Column|Row)\s*\(/, code)) {
           if (spent > SCAN_BUDGET) break;
           const headEnd = closeOf(code, m.index + m[0].length - 1);
           spent += headEnd - m.index;
           const head = code.slice(m.index, headEnd);
-          if (!/verticalScroll/.test(head)) continue;
+          if (!/(?:vertical|horizontal)Scroll/.test(head)) continue;
           const bodyOpen = code.indexOf("{", m.index + head.length);
           if (bodyOpen === -1 || bodyOpen - (m.index + head.length) > 5) continue;
           const bodyEnd = closeOf(code, bodyOpen);
           spent += bodyEnd - bodyOpen;
           // a loop in an argument list, like onClick = { ... }, draws no rows (issue #721)
           const rows = topLevelOnly(blankLiterals(code.slice(bodyOpen, bodyEnd), stack), "(");
-          // forEachIndexed is the same loop with an index (issue #469).
-          if (/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) hits.push(m.index);
+          // forEachIndexed is the same loop with an index (issue #469). A LazyColumn in a
+          // vertically scrolling Column throws at runtime: two scroll containers in one direction.
+          if (/\.forEach(?:Indexed)?\b|\bfor\s|\bLazy(?:Column|Row|VerticalGrid|HorizontalGrid)\s*[({]/.test(rows)) hits.push(m.index);
         }
       }
       if (stack === "dart") {
