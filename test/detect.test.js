@@ -7094,6 +7094,20 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   }
 });
 
+test("template-theme reads the Vite starter headline", () => {
+  const rulesFor = (src, file = "src/App.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule).filter((r) => r === "template-theme");
+  assert.deepStrictEqual(rulesFor("<h1>Vite + React</h1>\n"), ["template-theme"]);
+  // A page that names the stack in a sentence is not the starter screen.
+  assert.deepStrictEqual(rulesFor("<p>Built with Vite + React</p>\n"), []);
+  assert.deepStrictEqual(rulesFor(":root { --accent: #646cff; }\n", "a.css"), ["template-theme"]);
+  // The Vue CLI welcome component and the Angular 17+ starter palette.
+  assert.deepStrictEqual(rulesFor('<HelloWorld msg="Welcome to Your Vue.js App" />\n', "src/App.vue"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor(":root {\n  --bright-blue: oklch(51.01% 0.274 263.83);\n}\n", "src/styles.css"), ["template-theme"]);
+  // Astro's starter orange, in either case.
+  assert.deepStrictEqual(rulesFor(":root { --astro-orange: #ff5d01; }\n", "a.css"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor(":root { --brand: #FF5D01; }\n", "a.css"), ["template-theme"]);
+});
+
 test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "template-theme");
 
