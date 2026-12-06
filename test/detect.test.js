@@ -596,7 +596,7 @@ test("buzzword-copy flags class and superlative filler", () => {
   assert.deepStrictEqual(rulesFor("<p>Future-proof your stack</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<p>Industry-leading performance</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<p>An unparalleled experience</p>\n"), ["buzzword-copy"]);
-  assert.deepStrictEqual(rulesFor("<p>A revolutionary approach</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<h2>The Revolutionary War</h2>\n"), []);
   // A technical phrase is not marketing filler.
   assert.deepStrictEqual(rulesFor("<p>The unmatched brace closes the block</p>\n"), []);
   // An identifier that happens to start with a phrase stays quiet.
