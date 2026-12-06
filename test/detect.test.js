@@ -2876,6 +2876,26 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines('<input data-type="image" type="text">\n'), []);
 });
 
+test("img-no-alt reads a React Native Image and keeps a hidden image quiet", () => {
+  const rn = 'import { Image, Avatar } from "react-native";\n';
+  const lines = (src, file = "a.tsx", kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  assert.deepStrictEqual(lines(rn + '<Image source={require("./a.png")} style={{ width: 40, height: 40 }} />\n'), [2]);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: user.avatar }} />\n'), [2]);
+  // The label React Native reads is accessibilityLabel.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityLabel="Avatar" />\n'), []);
+  // An image hidden from assistive tech on purpose is not missing alt.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessible={false} />\n'), []);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} importantForAccessibility="no" />\n'), []);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityElementsHidden />\n'), []);
+  // alt={undefined} is no alt, and alt="" stays decoration.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} alt={undefined} />\n'), [2]);
+  assert.deepStrictEqual(lines('<img src={a} alt={undefined} />\n', "a.tsx", "web"), [1]);
+  assert.deepStrictEqual(lines('<img src={a} alt="" />\n', "a.tsx", "web"), []);
+  assert.deepStrictEqual(lines('<img src={a} accessible={false} />\n', "a.tsx", "web"), [1]);
+  // AMP renders an <img> too.
+  assert.deepStrictEqual(lines('<amp-img src="/a.png" width="600" height="400"></amp-img>\n', "a.html", "web"), [1]);
+});
+
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
   const rulesFor = (src) => scanSource(src, "Cover.vue").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image src="/cover.png" fit="cover" />\n</template>\n'), ["img-no-alt"]);
@@ -8780,6 +8800,14 @@ test("default-font counts a --font-* custom property as a second family (issue #
   assert.deepStrictEqual(rulesFor(":root { --font-family: Fraunces; }\nbody { font-family: Inter; }\n", "a.css").length, 1);
   // Size and weight tokens in --font-* are not families, so Inter alone still fires.
   assert.deepStrictEqual(rulesFor(":root { --font-size-base: 16px; --font-weight-bold: 700; --font-line-tight: 1.25; }\nbody { font-family: Inter, sans-serif; }\n", "a.css").length, 1);
+});
+
+test("default-font reads Inter Display as the same family", () => {
+  const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\n'), ["default-font"]);
+  // A second family is the pairing the rule lets through, and Inter Tight stays a near miss.
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\nh1 { font-family: Fraunces, serif; }\n'), []);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Tight", sans-serif; }\n'), []);
 });
 
 test("default-font counts Inter Variable and InterVariable as Inter (issue #575)", () => {
