@@ -4005,7 +4005,9 @@ const rules = [
       }
       // UIKit's twin: a scroll view that drops automatic content insets starts its content
       // under the status and navigation bars and under the home indicator, as .ignoresSafeArea() does.
-      for (const m of matches(/\.contentInsetAdjustmentBehavior\s*=\s*\.\s*never\b/, code)) hits.push(m.index);
+      if (!/\bsafeAreaLayoutGuide\b|\bsafeAreaInsets\b/.test(code)) {
+        for (const m of matches(/\.contentInsetAdjustmentBehavior\s*=\s*(?:UIScrollView\.ContentInsetAdjustmentBehavior)?\.\s*never\b/, blankLiterals(code, "swift"))) hits.push(m.index);
+      }
       hits.sort((a, b) => a - b);
       return hits;
     },
