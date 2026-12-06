@@ -2873,6 +2873,17 @@ const rules = [
           if (small(width) && width === height) hits.push(m.index);
         }
       }
+      // A Tailwind v3 sheet applies the dot from a class:
+      // .dot { @apply h-2 w-2 rounded-full bg-green-500; }. That is the same dot as
+      // the class string in JSX, judged by the same size and round checks.
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        const c = m[0];
+        if (!/\brounded-full\b/.test(c) || /\banimate-spin\b/.test(c)) continue;
+        const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
+        const both = new RegExp(`\\bw-${dim}`).test(c) && new RegExp(`\\bh-${dim}`).test(c);
+        const size = new RegExp(`\\bsize-${dim}`).test(c);
+        if (both || size) hits.push(m.index);
+      }
       const hasCssTemplates = stack === "js" && code.includes("`") && /\b(?:css|styled)\b/.test(code);
       if (stack === "css" || stack === "web" || hasCssTemplates) {
         // Plain CSS declarations in one rule or one inline style attribute.
