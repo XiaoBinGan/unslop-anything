@@ -8961,6 +8961,36 @@ const title = "Hero";
 });
 
 
+test("welcome-back reads a name that is not ASCII after the comma", () => {
+  const lines = (src) => scanSource(src, "Home.tsx").filter((f) => f.rule === "welcome-back").map((f) => f.line);
+
+  // A greeting is a greeting whatever the user is called: an accented, a
+  // decomposed, a Greek, a Cyrillic or a CJK name counts the same as "Sarah".
+  for (const src of [
+    "<h1>Welcome back, José</h1>\n",
+    "<h1>Welcome back, Renée!</h1>\n",
+    "<h1>Hi, Müller</h1>\n",
+    "<h1>Good morning, Ólafur</h1>\n",
+    "<h1>Welcome back, Jose\u0301</h1>\n",
+    "<h1>Hello, Ελένη</h1>\n",
+    "<h1>Welcome back, Ольга</h1>\n",
+    "<h1>Welcome back, 田中</h1>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  // Prose after the comma is still not a name.
+  for (const src of [
+    "<h1>Welcome back, we have updated the team page.</h1>\n",
+    "<p>Welcome back to the team page</p>\n",
+    "<h1>Sushi, Sam</h1>\n",
+    "<h1>Welcome, everyone!</h1>\n",
+    "<h1>Hi there</h1>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
   assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
