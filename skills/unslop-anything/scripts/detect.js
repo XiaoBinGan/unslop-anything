@@ -2987,8 +2987,30 @@ const rules = [
           scanTaggedCss(0, code.length, 0);
         }
       }
+      if (stack === "xml") {
+        // An Android oval drawable sized as a dot is the same dot in the View system (#723).
+        const budget = { spent: 0 };
+        const sizeAttr = (tag, name) => {
+          const a = new RegExp(`\\bandroid:${name}\\s*=\\s*"(\\d+(?:\\.\\d+)?)dp"`).exec(tag);
+          return a ? +a[1] : NaN;
+        };
+        for (const m of matches(/<shape(?=[\s/>])/, code)) {
+          if (budget.spent > SCAN_BUDGET) break;
+          const end = budgetedTagEnd(code, m.index + m[0].length, budget);
+          const tag = code.slice(m.index, end + 1);
+          if (!/\bandroid:shape\s*=\s*"oval"/.test(tag) || /\/\s*>$/.test(tag)) continue;
+          const close = code.indexOf("</shape>", end + 1);
+          if (close === -1) continue;
+          const size = /<size(?=[\s/>])[^>]*>/.exec(code.slice(end + 1, close));
+          if (!size) continue;
+          const w = sizeAttr(size[0], "width");
+          if (!small(w) || w !== sizeAttr(size[0], "height")) continue;
+          hits.push(m.index);
+        }
+      }
       if (stack === "swift") {
-        for (const m of matches(/\bCircle\(\)/, code)) {
+        // A square Capsule is a circle: the same dot in SwiftUI's other shape.
+        for (const m of matches(/\b(?:Circle|Capsule)\s*\(\s*(?:style\s*:\s*\.\w+\s*)?\)/, code)) {
           const f = /^[\s\S]{0,200}?\.frame\(\s*width:\s*(\d+(?:\.\d+)?)\s*,\s*height:\s*(\d+(?:\.\d+)?)/.exec(code.slice(m.index, m.index + 260));
           if (f && small(+f[1]) && +f[1] === +f[2]) hits.push(m.index);
         }
@@ -2996,7 +3018,10 @@ const rules = [
       if (stack === "kotlin") {
         for (const m of matches(/\.size\(\s*(\d+)\.dp\s*\)/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
-          if (small(+m[1]) && /CircleShape/.test(around)) hits.push(m.index);
+          // CircleShape is a circle; a RoundedCornerShape whose radius is at least half the
+          // size draws the same dot.
+          const shape = /CircleShape/.test(around) || [...matches(/RoundedCornerShape\(\s*(\d+(?:\.\d+)?)\.dp\s*\)/g, around)].some((s) => +s[1] * 2 >= +m[1]);
+          if (small(+m[1]) && shape) hits.push(m.index);
         }
       }
       if (stack === "dart") {
@@ -3014,6 +3039,11 @@ const rules = [
           }
         }
 
+        // SizedBox.square(dimension: 8) with a circle decoration draws the same dot.
+        for (const m of matches(/SizedBox\.square\(\s*dimension:\s*(\d+(?:\.\d+)?)/g, code)) {
+          const around = code.slice(m.index, m.index + 300);
+          if (small(+m[1]) && /BoxShape\.circle/.test(around)) hits.push(m.index);
+        }
         if (code.includes("CircleAvatar")) {
           // Small CircleAvatar with no image or child draws the same status dot (issue #560).
           const radiusArg = /\s*radius\s*:\s*/y;

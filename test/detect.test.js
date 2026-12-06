@@ -7269,6 +7269,24 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("status-dot reads a square Capsule and a rounded Compose shape", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("Capsule().frame(width: 8, height: 8)\n", "Row.swift"), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(4.dp)))\n", "Row.kt"), ["status-dot"]);
+  // A wide capsule, a shallow corner and the plain circle keep their behaviour.
+  assert.deepStrictEqual(rulesFor("Capsule().frame(width: 40, height: 8)\n", "Row.swift"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(2.dp)))\n", "Row.kt"), []);
+  assert.deepStrictEqual(rulesFor("Circle().frame(width: 8, height: 8)\n", "Row.swift"), ["status-dot"]);
+  // Flutter's SizedBox.square(dimension: 8) with a circle decoration is the same dot.
+  assert.deepStrictEqual(scanSource('SizedBox.square(dimension: 8, child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.green)))\n', "a.dart", { kind: "mobile" }).map((f) => f.rule), ["status-dot"]);
+  assert.deepStrictEqual(scanSource('SizedBox.square(dimension: 40, child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.green)))\n', "a.dart", { kind: "mobile" }).map((f) => f.rule), []);
+
+  // A style argument does not change the shape.
+  assert.deepStrictEqual(scanSource("Capsule(style: .continuous).frame(width: 8, height: 8)\n", "Row.swift", { kind: "mobile" }).map((f) => f.rule), ["status-dot"]);
+  assert.deepStrictEqual(scanSource("Capsule(style: .continuous).frame(width: 40, height: 8)\n", "Row.swift", { kind: "mobile" }).map((f) => f.rule), []);
+
+});
+
 test("status-dot catches plain CSS dots in stylesheets and style blocks", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   const css = ".dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }";
@@ -7356,6 +7374,22 @@ test("status-dot stays quiet for larger round elements and non-round shapes", ()
   assert.strictEqual(dots(".box { width: 8px; height: 8px; border-radius: 2px; }", "a.css"), 0);
   assert.strictEqual(dots(".dot { width: 1rem; height: 1rem; border-radius: 9999px; }", "a.css"), 0);
   assert.strictEqual(dots('<span className="w-[40px] h-[40px] rounded-full" />', "a.tsx"), 0);
+});
+
+test("status-dot catches an Android oval drawable sized as a dot in XML (issue #723)", () => {
+  const lines = (src, file = "bg_status_dot.xml") => scanSource(src, file).filter((f) => f.rule === "status-dot").map((f) => f.line);
+
+  // The View-system dot: an oval <shape> whose <size> is square and 3dp..12dp, reported on the <shape> line.
+  assert.deepStrictEqual(lines('<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">\n  <size android:width="8dp" android:height="8dp" />\n  <solid android:color="#22C55E" />\n</shape>\n'), [1]);
+  // Endpoints are inclusive, and attribute order does not matter.
+  assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <size android:width="3dp" android:height="3dp" />\n</shape>\n'), [1]);
+  assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <size android:height="12dp" android:width="12dp" />\n</shape>\n'), [1]);
+
+  // Neighbours stay quiet: an avatar placeholder, an 8dp rectangle, an oval that fills its view, and an 8dp x 4dp ellipse.
+  assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <size android:width="40dp" android:height="40dp" />\n  <solid android:color="#D4D4D8" />\n</shape>\n'), []);
+  assert.deepStrictEqual(lines('<shape android:shape="rectangle">\n  <size android:width="8dp" android:height="8dp" />\n</shape>\n'), []);
+  assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <solid android:color="#22C55E" />\n</shape>\n'), []);
+  assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <size android:width="8dp" android:height="4dp" />\n</shape>\n'), []);
 });
 
 test("status-dot reads a Flutter circle's width from its own widget, not a spacer next to it (issue #726)", () => {
