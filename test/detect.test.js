@@ -7952,6 +7952,10 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
   assert.deepStrictEqual(tileLines("flex size-[64px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
+  // A tile drawn as a ZStack: the tinted shape is a sibling behind the icon.
+  assert.deepStrictEqual(scanSource('ZStack { RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.12)).frame(width: 44, height: 44); Image(systemName: "bolt") }\n', "FeatureRow.swift", { kind: "mobile" }).map((f) => f.rule), ["icon-tile"]);
+  assert.deepStrictEqual(scanSource('ZStack { RoundedRectangle(cornerRadius: 12).fill(Color.gray); Image(systemName: "bolt") }\n', "FeatureRow.swift", { kind: "mobile" }).map((f) => f.rule), []);
+
 });
 
 test("icon-tile flags a Flutter Container icon tile", () => {

@@ -4516,6 +4516,16 @@ const rules = [
           return w >= 28 && w <= 56 && h >= 28 && h <= 56;
         };
         let spent = 0;
+        // A tile can also be drawn as a ZStack: the tinted rounded square is a sibling
+        // shape behind the icon, so its frame and fill sit outside the Image's chain.
+        const stacks = [];
+        for (const s of matches(/\bZStack\s*(?:\([^)]*\))?\s*\{/, code)) {
+          const open = s.index + s[0].length - 1;
+          const close = closeIndex(code.slice(open, open + 2000), 0);
+          spent += close === -1 ? 2000 : close;
+          if (close !== -1) stacks.push([open, open + close]);
+          if (spent > SCAN_BUDGET) break;
+        }
         // Walk balanced modifiers so multi-line and trailing-closure .background(...) stay in scope (issue #659).
         for (const m of matches(/\bImage\s*\(\s*systemName:/, code)) {
           if (spent > SCAN_BUDGET) break;
@@ -4545,7 +4555,7 @@ const rules = [
             else if (mod[1] === "background" && arg) bgs.push(arg);
             pos = end;
           }
-          if (!hasFrame || !bgs.length) continue;
+          const hasChain = hasFrame && bgs.length > 0;
           const isTileBg = (bg) => {
             for (const rr of matches(/\bRoundedRectangle\s*\(/, bg)) {
               const rrEnd = closeIndex(bg, rr.index + rr[0].length - 1);
@@ -4556,7 +4566,16 @@ const rules = [
             }
             return isFaint(bg) && (hasShape || /\bin:\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)/.test(bg));
           };
-          if (bgs.some(isTileBg)) hits.push(m.index);
+          if (hasChain && bgs.some(isTileBg)) hits.push(m.index);
+          else {
+            // The ZStack holds the shape and the chain after the stack holds the frame.
+            const stack = stacks.filter(([open, end]) => open < m.index && m.index < end).pop();
+            if (!stack) continue;
+            const tail = /^(?:[ \t]*\.|\r?\n[ \t]*\.)[^\n]*(?:\r?\n[ \t]*\.[^\n]*){0,7}/.exec(code.slice(stack[1]))?.[0] ?? "";
+            const around = [code.slice(stack[0] + 1, stack[1] - 1), tail];
+            const framed = around.some((s) => [...matches(/\.frame\s*(\([^()]*\))/, s)].some((f) => hasTileFrame(f[1])));
+            if (framed && around.some(isTileBg)) hits.push(m.index);
+          }
         }
         return hits;
       }
