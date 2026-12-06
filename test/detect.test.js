@@ -784,6 +784,21 @@ test("an emoji beside a number or an interpolated value and a word is still an i
   assert.deepStrictEqual(rules("console.log(`🔥 ${n} rows`)", "a.ts"), []);
 });
 
+test("emoji-icon reads a Swift interpolation as the label beside an emoji", () => {
+  const rules = (src, file = "StreakCard.swift") => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  // Swift spells the interpolated label \(streak), the way the file above
+  // spells it ${streak} and {streak}.
+  assert.deepStrictEqual(rules('Text("🔥 \\(streak)-day streak")'), ["emoji-icon"]);
+  assert.deepStrictEqual(rules('Text("🔥 \\(streak) day streak")'), ["emoji-icon"]);
+  assert.deepStrictEqual(rules('Label("🔥 \\(folders.count) folders", systemImage: "folder")'), ["emoji-icon"]);
+  // Without a word beside the emoji there is nothing to read as a label, and
+  // parentheses in the copy are not an interpolation.
+  assert.deepStrictEqual(rules('Text("🔥 \\(streak)")'), []);
+  assert.deepStrictEqual(rules('Text("🔥 (streak) days")'), []);
+  // A log line is still not copy.
+  assert.deepStrictEqual(rules('print("🔥 \\(n) rows")'), []);
+});
+
 test("the slop hue band", () => {
   assert.ok(isSlopHue("7C3AED")); // violet
   assert.ok(isSlopHue("6366F1")); // indigo

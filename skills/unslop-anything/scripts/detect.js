@@ -3337,7 +3337,9 @@ const rules = [
       // pickers, reactions and user content are left alone.
       // A number or an interpolated value counts as the label too when a word
       // follows it, as in "🔥 0-day streak" and `🔥 ${streak}-day streak`.
-      const value = String.raw`(?:\d[\d,.]*|\$\{[^}\n]{1,40}\}|\{[^{}\n]{1,40}\})[-\s]?\p{L}{2,}`;
+      // Swift spells that interpolation \(streak), so the backslash and the
+      // parentheses are the label as well: "🔥 \(streak)-day streak".
+      const value = String.raw`(?:\d[\d,.]*|\\\([^)\n]{1,40}\)|\$\{[^}\n]{1,40}\}|\{[^{}\n]{1,40}\})[-\s]?\p{L}{2,}`;
       const emoji = String.raw`(\p{Emoji_Presentation}|\p{Extended_Pictographic}️)`;
       const re = new RegExp(
         String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}`,
