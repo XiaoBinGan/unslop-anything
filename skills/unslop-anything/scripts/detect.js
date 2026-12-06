@@ -3721,12 +3721,14 @@ const rules = [
         }
       }
       if (stack === "kotlin") {
-        for (const m of matches(/\bColumn\s*\(/, code)) {
+        for (const m of matches(/\b(?:Column|Row)\s*\(/, code)) {
           if (spent > SCAN_BUDGET) break;
           const headEnd = closeOf(code, m.index + m[0].length - 1);
           spent += headEnd - m.index;
           const head = code.slice(m.index, headEnd);
-          if (!/verticalScroll/.test(head)) continue;
+          const verticalParent = /verticalScroll/.test(head);
+          const horizontalParent = /horizontalScroll/.test(head);
+          if (!verticalParent && !horizontalParent) continue;
           const bodyOpen = code.indexOf("{", m.index + head.length);
           if (bodyOpen === -1 || bodyOpen - (m.index + head.length) > 5) continue;
           const bodyEnd = closeOf(code, bodyOpen);
@@ -3735,7 +3737,17 @@ const rules = [
           const rows = topLevelOnly(blankEffectBlocks(blankLiterals(code.slice(bodyOpen, bodyEnd), stack)), "(");
           // forEachIndexed is the same loop with an index (issue #469), and repeat(n) { } builds n rows (issue #748);
           // the (n) is blanked above, so repeat reads as the name followed by its lambda.
-          if (/\.forEach(?:Indexed)?\b|\bfor\s|(?<![.\w])repeat\s*\{/.test(rows)) hits.push(m.index);
+          // A loop only counts in a vertical Column: a Row of chips is short by design.
+          if (verticalParent && /\.forEach(?:Indexed)?\b|\bfor\s|(?<![.\w])repeat\s*\{/.test(rows)) hits.push(m.index);
+          // A lazy container of the same direction in a scrolling parent throws at runtime
+          // ("Nesting scrollable in the same direction ... is not allowed"). A lazy container
+          // of the other direction, or one given a fixed height, is a chip row or a bounded
+          // block inside a longer page and stays quiet.
+          const lazySameDirection = verticalParent
+            ? /\bLazyColumn\s*[({]|\bLazyVerticalGrid\s*[({]/
+            : /\bLazyRow\s*[({]|\bLazyHorizontalGrid\s*[({]/;
+          const bounded = /\.height\s*\(|\.size\s*\(|\.fillMaxHeight\s*\(/.test(code.slice(bodyOpen, bodyEnd));
+          if (lazySameDirection.test(rows) && !bounded) hits.push(m.index);
         }
       }
       if (stack === "dart") {

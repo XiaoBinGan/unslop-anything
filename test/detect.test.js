@@ -9530,6 +9530,20 @@ test("ignorePaths reads *, ? and ** inside whole path segments (issue #418)", ()
   }
 });
 
+test("unvirtualized-list flags a lazy container only in the same direction and unbounded", () => {
+  const rulesFor = (src, file = "Orders.kt") => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("Column(Modifier.verticalScroll(state)) {\n  LazyColumn { items(o) { Row(it) } }\n}\n"), ["unvirtualized-list"]);
+  assert.deepStrictEqual(rulesFor("Row(Modifier.horizontalScroll(state)) {\n  LazyRow { items(chips) { Chip(it) } }\n}\n"), ["unvirtualized-list"]);
+  // A lazy container of the other direction, or one with a fixed height, is a chip row or a
+  // bounded block inside a longer page, not the runtime nesting Compose refuses.
+  assert.deepStrictEqual(rulesFor("Column(Modifier.verticalScroll(state)) {\n  LazyRow { items(chips) { Chip(it) } }\n}\n"), []);
+  assert.deepStrictEqual(rulesFor("Row(Modifier.horizontalScroll(state)) {\n  LazyColumn { items(o) { Row(it) } }\n}\n"), []);
+  assert.deepStrictEqual(rulesFor("Column(Modifier.verticalScroll(state)) {\n  LazyColumn(Modifier.height(200.dp)) { items(o) { Row(it) } }\n}\n"), []);
+  // The plain loop still reports, and a lazy container on its own is virtualized.
+  assert.deepStrictEqual(rulesFor("Column(Modifier.verticalScroll(state)) {\n  orders.forEach { Row(it) }\n}\n"), ["unvirtualized-list"]);
+  assert.deepStrictEqual(rulesFor("LazyColumn { items(o) { Row(it) } }\n"), []);
+});
+
 test("unvirtualized-list catches List.generate in a Flutter scroll view (issue #470)", () => {
   const lines = (src) => scanSource(src, "list.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   assert.deepStrictEqual(lines("SingleChildScrollView(child: Column(children: List.generate(items.length, (i) => ItemRow(items[i]))))"), [1]);
