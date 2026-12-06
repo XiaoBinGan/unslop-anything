@@ -588,6 +588,21 @@ test("buzzword-copy skips package names and identifiers, not copy", () => {
   assert.deepStrictEqual(buzz('import x from "y";\n<h1>Unleash your team</h1>\n', "Hero.tsx"), [2]);
 });
 
+test("buzzword-copy flags class and superlative filler", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Best-in-class analytics</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>World-class support</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>State-of-the-art models</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>Future-proof your stack</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>Industry-leading performance</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>An unparalleled experience</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<h2>The Revolutionary War</h2>\n"), []);
+  // A technical phrase is not marketing filler.
+  assert.deepStrictEqual(rulesFor("<p>The unmatched brace closes the block</p>\n"), []);
+  // An identifier that happens to start with a phrase stays quiet.
+  assert.deepStrictEqual(rulesFor("<code>state-of-the-art.md</code>\n"), []);
+});
+
 test("buzzword-copy flags common filler from issue #405", () => {
   // Issue #405: the eight repro lines from Hero.tsx each report buzzword-copy.
   const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
