@@ -7447,6 +7447,15 @@ test("status-dot flags small Flutter CircleAvatar dots without image or child (i
   ].join("\n")), []);
 });
 
+test("default-lucide counts the rest of the stock feature set", () => {
+  const rulesFor = (src, file = "a.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('import { Flame, Gauge, Blocks } from "lucide-react";\n<Flame /><Gauge /><Blocks />\n'), ["default-lucide"]);
+  assert.deepStrictEqual(rulesFor('import { Puzzle, Component, Boxes } from "lucide-react";\n'), ["default-lucide"]);
+  assert.deepStrictEqual(rulesFor('<i className="i-lucide-flame" /><i className="i-lucide-gauge" /><i className="i-lucide-blocks" />\n', "a.html"), ["default-lucide"]);
+  // Two icons are not a grid.
+  assert.deepStrictEqual(rulesFor('import { Flame, Gauge } from "lucide-react";\n'), []);
+});
+
 test("default-lucide flags three stock feature icons once, on the import line", () => {
   const rulesFor = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "default-lucide");
   const icons = (attrs = "") => [
