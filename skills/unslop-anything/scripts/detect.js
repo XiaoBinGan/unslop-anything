@@ -4138,8 +4138,12 @@ const rules = [
         const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || (arbitrary && +arbitrary[1] >= 40);
         if (!largeBlur) continue;
         // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
-        // (background, muted, card, secondary...) are neutral and stay quiet.
-        if (!/(?<![\w-])bg-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c)) continue;
+        // (background, muted, card, secondary...) are neutral and stay quiet. An arbitrary
+        // color is the same paint: bg-[#8b5cf6]/30 is purple, and a gray or near-white
+        // hex stays quiet the way bg-gray-500 does.
+        const named = /(?<![\w-])bg-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c);
+        if (!named && ![...matches(/(?<![\w-])bg-\[([^\]\s"'`]+)\](?:\/\d+)?(?![\w-])/g, c)]
+          .some((m) => hexColors(m[1].replace(/_/g, " "), "css").some(isSaturated))) continue;
         hits.push(m.index);
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
