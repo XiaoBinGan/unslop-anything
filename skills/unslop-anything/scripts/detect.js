@@ -3021,6 +3021,18 @@ const rules = [
     fix: "Keep it only if it shows a real status the user acts on, with a text label or shape, never color alone. Otherwise delete it.",
     find({ code, stack }) {
       const hits = [];
+      // MUI's <Badge variant="dot" /> and Chakra's <Box boxSize={2} borderRadius="full"
+      // bg="green.500" /> are the same 8px dot.
+      if (stack === "js" || stack === "web") {
+        for (const b of matches(/<Badge\b[^>]*\bvariant\s*=\s*["']dot["']/g, code)) hits.push(b.index);
+        // antd's own stylesheet draws the dot with .ant-badge-status-dot.
+        for (const b of matches(/["'][^"'\n]*\bant-badge-status-dot\b[^"'\n]*["']/g, code)) hits.push(b.index);
+        for (const b of matches(/<Box\b[^>]*\bboxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}[^>]*\bborderRadius\s*=\s*["']full["'][^>]*\bbg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']/g, code)) hits.push(b.index);
+      }
+      // antd's <Badge status="success" /> draws the same 8px dot before its text.
+      if (stack === "js" || stack === "web") {
+        for (const m of matches(/<Badge\b[^>]*\bstatus\s*=\s*["'](?:success|processing|default|error|warning)["']/g, code)) hits.push(m.index);
+      }
       const small = (n) => n >= 3 && n <= 12;
       if (stack === "js" || stack === "web") {
         // JS style / MUI sx / Vue :style: bare numbers and quoted lengths (issue #578).

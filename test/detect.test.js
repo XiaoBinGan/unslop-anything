@@ -8368,6 +8368,22 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("status-dot reads antd's Badge status dot", () => {
+  const rulesFor = (src) => scanSource(src, "Inbox.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Badge status="success" text="Online" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Badge status="processing" />\n'), ["status-dot"]);
+  // A count badge is a number, not the dot.
+  assert.deepStrictEqual(rulesFor("<Badge count={5}>\n"), []);
+  // MUI's variant="dot" and Chakra's boxSize={2} + full radius are the same dot.
+  assert.deepStrictEqual(rulesFor('<Badge variant="dot" color="success" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box boxSize={2} borderRadius="full" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("<Badge badgeContent={4} />\n"), []);
+  assert.deepStrictEqual(rulesFor('<Box boxSize={10} borderRadius="full" bg="green.500" />\n'), []);
+  // antd's own stylesheet spells the dot as a class.
+  assert.deepStrictEqual(rulesFor('<span className="ant-badge-status-dot ant-badge-status-success" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<span className="status-dot" />\n'), []);
+});
+
 test("status-dot catches plain CSS dots in stylesheets and style blocks", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   const css = ".dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }";
