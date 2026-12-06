@@ -5463,6 +5463,18 @@ const rules = [
     fix: "Describe what the image shows, or use alt=\"\" for pure decoration.",
     find({ code, stack }) {
       const hits = [];
+      // An SVG <image> embeds a bitmap and needs a label too: an aria-label on the element,
+      // a <title> in the same <svg>, or role="presentation" for pure decoration.
+      for (const m of matches(/<image\b(?=[\s/>])/g, code)) {
+        const svgOpen = code.lastIndexOf("<svg", m.index);
+        if (svgOpen === -1) continue;
+        const end = tagEnd(code, m.index + m[0].length);
+        const tag = code.slice(m.index, end === -1 ? undefined : end);
+        if (/[\s:]aria-label(?:ledby)?\s*=|[\s:]role\s*=\s*["'](?:presentation|none)["']/.test(tag)) continue;
+        const before = code.slice(svgOpen, m.index);
+        if (/<title\b[^>]*>[^<]+<\/title>/.test(before)) continue;
+        hits.push(m.index);
+      }
       // Nuxt Image renders <NuxtImg> / <NuxtPicture>, also written kebab-case (#203).
       // Vuetify renders <v-img> / <VImg> as an <img> too (#229).
       // Ionic renders <ion-img> / <IonImg> as an <img> too (#235).

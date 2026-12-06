@@ -2876,6 +2876,17 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines('<input data-type="image" type="text">\n'), []);
 });
 
+test("img-no-alt reads an SVG <image> that has no label", () => {
+  const rulesFor = (src, file = "Chart.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  assert.deepStrictEqual(rulesFor('<svg><image href="/a.png" width="100" height="100" /></svg>\n'), [1]);
+  // A title in the same svg, an aria-label, or role="presentation" is the label.
+  assert.deepStrictEqual(rulesFor('<svg><title>Chart</title><image href="/a.png" /></svg>\n'), []);
+  assert.deepStrictEqual(rulesFor('<svg><image href="/a.png" aria-label="Chart" /></svg>\n'), []);
+  assert.deepStrictEqual(rulesFor('<svg><image href="/a.png" role="presentation" /></svg>\n'), []);
+  // A drawn icon is not an embedded bitmap.
+  assert.deepStrictEqual(rulesFor('<svg><path d="M0 0h24v24H0z" /></svg>\n'), []);
+});
+
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
   const rulesFor = (src) => scanSource(src, "Cover.vue").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image src="/cover.png" fit="cover" />\n</template>\n'), ["img-no-alt"]);
