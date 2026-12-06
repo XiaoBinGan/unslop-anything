@@ -7964,6 +7964,11 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
   assert.deepStrictEqual(tileLines("flex size-[64px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
+  // MUI's sx object is the same tinted tile.
+  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.50", borderRadius: 2, p: 1.5 }}><BoltIcon /></Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["icon-tile"]);
+  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.50", borderRadius: 2 }}>x</Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.900", borderRadius: 2 }}><BoltIcon /></Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
 });
 
 test("icon-tile flags a Flutter Container icon tile", () => {

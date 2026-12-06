@@ -4565,6 +4565,15 @@ const rules = [
         }
         return hits;
       }
+      // MUI's sx object: sx={{ bgcolor: "indigo.50", borderRadius: 2, p: 1.5 }} around an
+      // icon is the same tinted tile, written as a style object.
+      for (const m of matches(/\bsx=\{\{([^}]{0,300})\}\}/g, code)) {
+        const c = m[1];
+        if (!/\bbgcolor:\s*["'][a-z]+\.(?:50|100|200)["']/.test(c)) continue;
+        if (!/\bborderRadius:\s*\d+(?:\.\d+)?/.test(c)) continue;
+        const close = code.indexOf(">", m.index);
+        if (close !== -1 && /<[A-Z]\w*(?:Icon)?\b/.test(code.slice(close, close + 200))) hits.push(m.index);
+      }
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
         const c = m[0];
         if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
