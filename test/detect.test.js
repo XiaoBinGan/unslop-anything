@@ -9959,6 +9959,7 @@ test("fixed-text-size reads adjustsFontForContentSizeCategory = false", () => {
   // The opt-in keeps the file exempt, as before.
   assert.deepStrictEqual(rulesFor("label.adjustsFontForContentSizeCategory = true\nlabel.font = UIFont.systemFont(ofSize: 12)\n"), []);
   assert.deepStrictEqual(rulesFor("label.font = UIFont.systemFont(ofSize: 12)\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("badge.font = UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: 11))\nbadge.adjustsFontForContentSizeCategory = false\n"), []);
 });
 
 test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {

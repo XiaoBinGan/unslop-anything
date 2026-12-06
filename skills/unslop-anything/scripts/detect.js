@@ -3785,7 +3785,7 @@ const rules = [
         // adjustsFontForContentSizeCategory = false turns Dynamic Type off, so the file
         // is not exempt: it is the same fixed size with the opt-out written down.
         const adjustsOff = /adjustsFontForContentSizeCategory\s*=\s*false/.test(code);
-        if (adjustsOff || !/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
+        if (!/UIFontMetrics/.test(code) && (adjustsOff || !/adjustsFontForContentSizeCategory/.test(code))) {
           // Issue #459: italic and monospaced system fonts take a fixed size too.
           // Issue #792: `UIFont` may be dropped when the type is known (`.systemFont(ofSize:`), but not after NSFont.
           for (const m of matches(/(?:UIFont|(?<![\w)\]]))\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
