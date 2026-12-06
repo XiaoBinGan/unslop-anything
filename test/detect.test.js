@@ -8636,11 +8636,32 @@ test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
+  const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  // 100% keeps the user's setting, and the Swift branch is unchanged.
+  assert.deepStrictEqual(rulesFor("html { text-size-adjust: 100%; }\n"), []);
+  assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
+});
+
 test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
   const lines = (src) => scanSource(src, "Fixed.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
   // Near miss: relativeTo: keeps the custom size scaling with Dynamic Type.
   assert.deepStrictEqual(lines('import SwiftUI\nlet b = Text("Hi").font(.custom("Inter", size: 17, relativeTo: .body))\n'), []);
+});
+
+test("fixed-text-size catches a .custom font named by a constant (issue #719)", () => {
+  const lines = (src) => scanSource(src, "Title.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  // Issue #719 repro: the name is an identifier or a member chain, not a literal.
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold, size: 17))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(Font.custom(fontName, size: 17))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold.rawValue, fixedSize: 24))\n'), [3]);
+  // Near misses: relativeTo: scales with Dynamic Type, and a literal name still reports.
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold, size: 17, relativeTo: .headline))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(Font.custom(fontName, size: 17, relativeTo: .body))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-SemiBold", size: 17))\n'), [3]);
 });
 
 test("fixed-text-size catches SwiftUI .dynamicTypeSize pinned or capped at the default size (issue #579)", () => {
