@@ -3653,6 +3653,32 @@ test("unverified-claim allows one adjective between the number and the noun", ()
   assert.deepStrictEqual(rulesFor("<p>Join 10 minutes early</p>\n"), []);
 });
 
+test("unverified-claim reads a count with a plus, k, K or M and no lead-in (issue #716)", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx").map((f) => f.rule);
+  // Issue #716 repro: the count stands alone under a logo wall or in a stat strip.
+  assert.deepStrictEqual(rulesFor("<p>10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 2M+ users worldwide</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<span>50K+ developers</span>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 500+ teams</p>\n"), ["unverified-claim"]);
+  // A lead-in is reported once, not twice.
+  assert.deepStrictEqual(rulesFor("<p>Join 10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  // Near misses: a plain count, a plan limit, and a count with no audience word.
+  assert.deepStrictEqual(rulesFor("<p>12 customers</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>3 users online</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 10k users</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 50+ members per workspace</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>10,000+ downloads</p>\n"), []);
+  // A quantifier with no noun after it is the same supplied social proof.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by thousands</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Loved by millions</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Used by hundreds</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Our teams ship weekly</p>\n"), []);
+  // An uptime claim is the same unbacked number.
+  assert.deepStrictEqual(rulesFor("<p>99.9% uptime</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Uptime of 99.9%</p>\n"), []);
+
+});
+
 test("unverified-claim flags social proof without a number (issue #402)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro: all four lines are social proof with no number to check.
