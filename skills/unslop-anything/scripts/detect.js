@@ -3530,6 +3530,23 @@ const rules = [
       // lines are unchanged.
       const source = stack === "kotlin" ? blankLiterals(code, stack) : code;
       const hits = [...matches(re, source)].map((m) => m.index);
+      if (stack === "kotlin") {
+        // Issue #750: Density(density, fontScale) takes the font scale by
+        // position too, so Density(anything, 1f) pins it like fontScale = 1f.
+        // Only a whole second argument of 1f/1.0f counts: the one-argument
+        // overload, 1.3f and a bare variable stay quiet, and so does a
+        // @Preview annotation, as the named form does there.
+        const previews = [...matches(/@\w*Preview\s*\(/, source)].map((m) => [m.index, closeOf(source, m.index + m[0].length - 1)]);
+        let spent = 0;
+        for (const m of matches(/\bDensity\s*\(/, source)) {
+          const open = m.index + m[0].length - 1;
+          const close = closeOf(source, open);
+          spent += close - open;
+          if (spent > SCAN_BUDGET || previews.some(([a, b]) => m.index > a && m.index < b)) continue;
+          const args = [...expressionItems(source, open + 1, close - 1)];
+          if (args.length === 2 && /^\s*1(?:\.0+)?f\s*$/.test(args[1])) hits.push(m.index);
+        }
+      }
       if (stack === "dart") {
         // Issue #516: withClampedTextScaling only turns scaling off when maxScaleFactor is 1.
         // Issue #749: TextScaler.clamp(maxScaleFactor: 1.0) caps scaling the same way.

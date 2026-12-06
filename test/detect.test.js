@@ -8730,6 +8730,27 @@ test("fixed-text-size reads Kotlin fontScale = 1f, .dp.toSp() and setTextSize in
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads a positional Density(..., 1f) fontScale (issue #750)", () => {
+  const lines = (src) => scanSource(src, "AppTheme.kt", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const [src, line] of [
+    ["CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {\n  content()\n}\n", 1],
+    ["CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.0f)) {\n  content()\n}\n", 1],
+    // The first argument runs to its own closing parenthesis.
+    ["val d = Density(context.resources.displayMetrics.density, 1f)\n", 1],
+    ["val d = Density(scale(context, 2f), 1.0f)\n", 1],
+  ]) assert.deepStrictEqual(lines(src), [line], src);
+  // Near misses: a fixed value other than 1, no font scale at all, a bare
+  // variable, a string literal, and a @Preview annotation stay quiet.
+  for (const src of [
+    "val d = Density(LocalDensity.current.density, 1.3f)\n",
+    "val d = Density(LocalDensity.current.density, fontScale)\n",
+    "val d = Density(2f)\n",
+    "val d = Density(d)\n",
+    "val example = \"Density(d, 1f)\"\n",
+    "@Preview(showBackground = true, wallpaper = Density(d, 1f))\n@Composable\nfun PreviewOnly() {}\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("hover-only catches Vue, Svelte and Angular mouseenter handlers (issue #515)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "hover-only").map((f) => f.line);
   for (const [src, file] of [
