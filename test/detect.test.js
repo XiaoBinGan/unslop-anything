@@ -2891,10 +2891,8 @@ test("img-no-alt reads a React Native Image and keeps a hidden image quiet", () 
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} alt={undefined} />\n'), [2]);
   assert.deepStrictEqual(lines('<img src={a} alt={undefined} />\n', "a.tsx", "web"), [1]);
   assert.deepStrictEqual(lines('<img src={a} alt="" />\n', "a.tsx", "web"), []);
-  assert.deepStrictEqual(lines('<img src={a} accessible={false} />\n', "a.tsx", "web"), []);
-  // Shoelace, FAST and AMP render an <img> too.
-  assert.deepStrictEqual(lines('<s-img src="/a.png"></s-img>\n', "a.html", "web"), [1]);
-  assert.deepStrictEqual(lines('<fast-image src="/a.png"></fast-image>\n', "a.html", "web"), [1]);
+  assert.deepStrictEqual(lines('<img src={a} accessible={false} />\n', "a.tsx", "web"), [1]);
+  // AMP renders an <img> too.
   assert.deepStrictEqual(lines('<amp-img src="/a.png" width="600" height="400"></amp-img>\n', "a.html", "web"), [1]);
 });
 
