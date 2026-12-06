@@ -3610,6 +3610,35 @@ test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", (
   assert.deepStrictEqual(rulesFor('<InputGroup placeholder="Email" />\n<InputOTP placeholder="000000" />\n'), []);
 });
 
+test("placeholder-label checks MUI, Fluent UI and Vuetify text fields", () => {
+  const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
+  const repro = [
+    "export function SignUp() {",
+    "  return (",
+    "    <form>",
+    '      <TextField placeholder="Enter your email" fullWidth />',
+    "    </form>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(repro, "SignUp.tsx").map((f) => `${f.rule}:${f.line}`), ["placeholder-label:4"]);
+  assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Enter your email" />\n', "SignUp.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<VTextField\n  placeholder="Enter your email"\n/>\n', "SignUp.vue"), ["placeholder-label"]);
+  // A component's label prop is a real label, literal as in React and bound as in Vue.
+  assert.deepStrictEqual(rulesFor('<TextField label="Email" placeholder="you@example.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<TextField label={t("email")} placeholder="you@example.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<v-text-field label="Email" placeholder="you@example.com" />\n', "SignUp.vue"), []);
+  assert.deepStrictEqual(rulesFor('<v-text-field :label="emailLabel" placeholder="you@example.com" />\n', "SignUp.vue"), []);
+  // aria-label, a spread and a surrounding <FormLabel> quiet it the same way.
+  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" aria-label="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" {...props} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormControl>\n  <FormLabel>Email</FormLabel>\n  <TextField placeholder="you@example.com" />\n</FormControl>\n'), []);
+  // A native input has no label prop, and a longer name is another component.
+  assert.deepStrictEqual(rulesFor('<input label="Email" placeholder="Email" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<TextFieldset placeholder="Email" />\n<TextFieldProps placeholder="Email" />\n'), []);
+});
+
 test("placeholder-label accepts Angular Material mat-label inside mat-form-field (issue #563)", () => {
   const rulesFor = (src) => scanSource(src, "login.component.html", { kind: "web" }).map((f) => f.rule);
   // The issue's repro: mat-label is the real label; placeholder is only a hint.
