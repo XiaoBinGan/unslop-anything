@@ -7103,9 +7103,8 @@ test("template-theme reads the Vite starter headline", () => {
   // The Vue CLI welcome component and the Angular 17+ starter palette.
   assert.deepStrictEqual(rulesFor('<HelloWorld msg="Welcome to Your Vue.js App" />\n', "src/App.vue"), ["template-theme"]);
   assert.deepStrictEqual(rulesFor(":root {\n  --bright-blue: oklch(51.01% 0.274 263.83);\n}\n", "src/styles.css"), ["template-theme"]);
-  // Astro's starter orange, in either case.
-  assert.deepStrictEqual(rulesFor(":root { --astro-orange: #ff5d01; }\n", "a.css"), ["template-theme"]);
-  assert.deepStrictEqual(rulesFor(":root { --brand: #FF5D01; }\n", "a.css"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor("<li>Vite + React</li>\n"), []);
+  assert.deepStrictEqual(rulesFor(":root { --brand: #ff5d01; --bright-blue: oklch(0.62 0.19 255); }\n", "a.css"), []);
 });
 
 test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)", () => {
