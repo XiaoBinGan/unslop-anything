@@ -26,6 +26,8 @@ If the product has a real brand, the direction is built around it. In a light ca
 
 ## Order of work
 
+Before the first edit, record the wiring: `node <skill-dir>/scripts/record.js <paths>`. After the last one, `record.js --check` lists any link, field, handler, test id, route, or file that went missing.
+
 1. Tokens: color roles, type scale, spacing scale, radius, elevation, motion.
 2. Shared components: buttons, list rows, cards, headers, empty and error states.
 3. Screens, in the order of the findings: Critical, then Noticeable, then Minor.
@@ -100,6 +102,6 @@ Answer each in one line in the treatment summary.
 4. **Count the colors.** Does every color on screen carry meaning?
 5. **Find the dots.** Every small colored dot, badge, and pill: what status does it show, and would a color-blind user get it?
 6. **Find the task.** Is the top task's control in the same place or better, and reachable with one thumb or one Tab?
-7. **Run the detector** on the changed files. Explain any hit you kept.
+7. **Run the detector** on the changed files. Explain any hit you kept. Run `record.js --check` and account for anything it lists as missing.
 8. **The fresh look.** What did the fresh-context reviewer say, and what did you change because of it? If you could not start one, say so.
 9. **Say what you did not check**, performance included. A check you did not run is not a pass.

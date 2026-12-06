@@ -32,6 +32,7 @@ The app says something that is not so.
 - Buttons that go somewhere other than their label says
 - Stat tiles with invented or placeholder numbers [`invented-stat`]. Real data in a tile is not a tell.
 - Social proof and speed claims nobody supplied: "Trusted by 10,000+ teams", "10x faster", logo walls, testimonials [`unverified-claim`]
+- Placeholder people and content left in: faces from random-avatar services beside a quote, placeholder images, Lorem ipsum, John Doe, Acme Inc, `$123,456` [`placeholder-content`]
 - Trust or privacy claims the code contradicts, such as "no tracking" beside an ad SDK
 - Wrong or approximate logos
 
@@ -56,6 +57,7 @@ The app says something that is not so.
 - Long lists without pull to refresh where freshness matters, or without virtualization [`unvirtualized-list`]
 - Every element fading and sliding in on mount [`entrance-everywhere`], or animation that blocks input
 - Motion by habit: transitions on every property [`transition-all`], cards that grow on hover [`hover-scale`], dots and badges that pulse or bounce forever [`decorative-pulse`]
+- Width, height, position, or spacing animated, which lays the page out again on every frame [`animate-layout`]
 - Haptics on everything, or none on moments that deserve confirmation
 - Fixed heights or fixed text sizes that clip when the user enlarges text [`fixed-text-size`]
 
@@ -80,7 +82,9 @@ The look that replaced the purple one. It reads as tasteful and calm, and it is 
 - One blue or black accent, with nothing else in the palette carrying meaning
 - An icon in a tinted rounded square at the start of every row [`icon-tile`]
 - A small colored dot beside labels that carries no status the user acts on [`status-dot`]. A dot that marks unread or online, has a text or shape backup, and is consistent across the app is a status, not a tell.
-- Section headers like "Overview", "Quick actions", "Recent activity", in small gray caps or with letter spacing [`tracked-caps-label`]
+- Section headers like "Overview", "Quick actions", "Recent activity", in small gray caps or with letter spacing, whether the capitals come from a style or are typed in [`tracked-caps-label`]
+- One word of a heading in the accent color, in italics, or on a highlight [`accent-word`]
+- Meta joined with middle dots ("Design · 5 min · Tuesday"), and an arrow glued to every link and button label ("Learn more →") [`template-punctuation`]
 - Large empty margins presented as calm, so the content a user came for gets less of the screen than the chrome
 - Gray secondary text under every title, repeating it in other words
 - A stat row of three numbers at the top of every main screen

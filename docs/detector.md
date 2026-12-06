@@ -2,7 +2,7 @@
 
 The detector is the part of unslop-anything that reads code. Want to fix a rule or add one? Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
-Thirty-seven rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
+Forty-four rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
 
 ```bash
 npx unslop-anything detect src/
@@ -14,7 +14,7 @@ npx unslop-anything --version                     # the installed version, for b
 
 It catches purple gradients and the project template's leftover purple, nested cards, decorative status dots, gradient text, glow shadows, emoji icons, unvirtualized lists, text that ignores the user's font size, disabled back gestures, hamburger menus, hover in a touch app, keyboards covering inputs, invented stats, and "Oops! Something went wrong".
 
-On the web it adds clickable divs, removed focus rings, disabled zoom, images without alt text, tracked-caps eyebrows, icons in tinted squares, `transition-all`, cards that grow on hover, things that pulse forever, and "Trusted by 10,000+ teams".
+On the web it adds clickable divs, removed focus rings, controls styled on hover and never on focus, disabled zoom, images without alt text, tracked-caps eyebrows, one accent-colored word in a heading, meta joined with middle dots and "Learn more →", icons in tinted squares, `transition-all`, animated widths and heights, cards that grow on hover, things that pulse forever, content hidden until a script runs, left and right on a right-to-left page, faces from random-avatar services and Lorem ipsum, and "Trusted by 10,000+ teams".
 
 It reads the nearest `package.json` to tell a phone app from a website, so hover is a problem in your Expo app and fine on your Next.js site. A plain HTML and CSS site with no `package.json` that names a framework gets every rule, phone-only ones included, until you pass `--platform web`. `--platform web`, `--platform mobile`, or `--platform universal` settles it when it guesses wrong. Use `universal` when the project ships to both phone and web (React Native Web, Expo web). Phone-only rules, such as hover-only, are skipped.
 
@@ -47,3 +47,9 @@ steps:
 Run it from the repository root: the paths in the SARIF are relative to the folder it runs in, and GitHub reads them against the root. A private repository needs code scanning turned on.
 
 It reads code, not screens. Most of what users complain about, a moved button, a popup in the way, a slow list, only shows up in the running app, which is why the skill looks at that first.
+
+## Two companions
+
+`npx unslop-anything record [paths]` saves the wiring of a project before a treatment: every link, form field, event handler, test id, id, route, and file, in `.unslop-anything/wiring.json`. `npx unslop-anything record --check` reads the project again and lists anything that went missing, with where it was. Exit code `2` means something did. A handler that moved to another file still counts as kept.
+
+`npx unslop-anything hook` adds a Claude Code hook to `~/.claude/settings.json` that runs the detector on each file Claude Code writes or edits, in projects that have a `.unslop-anything` folder, and hands the findings back to Claude straight away. `--project` puts it in this project's `.claude/settings.json` instead, for every UI file, with a command your teammates can commit. `--remove` takes it out and leaves your other hooks alone. It needs the skill installed for Claude Code first (`npx unslop-anything --agent claude`, plus `--project` for a project install).

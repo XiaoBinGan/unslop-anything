@@ -130,13 +130,16 @@ About a quarter of complaints are things a design and front-end pass can fix, so
 
 ## The detector
 
-The skill comes with 37 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
+The skill comes with 44 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
 
 ```bash
 npx unslop-anything detect src/
 npx unslop-anything detect --json src/            # for agents and CI
 npx unslop-anything detect --sarif out.sarif src/ # for GitHub code scanning
 npx unslop-anything detect --list-rules           # every rule and its fix
+npx unslop-anything record src/                   # save every link, field and handler before a redesign
+npx unslop-anything record --check                # and list any that went missing after it
+npx unslop-anything hook                          # Claude Code runs the detector after every edit
 ```
 
 Exit code `2` means findings, so it can gate a pull request. It reads code, not screens: a moved button, a popup in the way or a slow list only shows up in the running app, which is why the skill looks at that first.

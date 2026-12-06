@@ -18,12 +18,14 @@ A product's marketing site and its app are two scopes. Review one at a time.
 These break the web for real people. They are Critical or Noticeable, whatever the look.
 
 - **Real controls.** Actions are `<button>`, navigation is `<a href>`. A `div`, `span`, `article` or other non-interactive element with a click handler is unreachable by keyboard and silent to screen readers [`clickable-div`].
-- **Visible focus.** Every interactive element shows a `:focus-visible` style, in the palette, instantly. `outline: none` with nothing in its place locks keyboard users out [`focus-removed`].
+- **Visible focus.** Every interactive element shows a `:focus-visible` style, in the palette, instantly. `outline: none` with nothing in its place locks keyboard users out [`focus-removed`]. A stylesheet that styles controls on hover and never on focus leaves keyboard users with the browser default at best [`hover-no-focus`].
 - **Zoom stays on.** No `maximum-scale=1` or `user-scalable=no` [`zoom-disabled`]. Inputs at 16px stop iOS from zooming on focus.
 - **Text alternatives.** Every content image has alt text, including framework image components such as `<Image>`, `<NuxtImg>`, Vuetify's `<v-img>` / `<VImg>` and Ionic's `<ion-img>` / `<IonImg>`; decoration has `alt=""` [`img-no-alt`].
 - **URLs mean something.** The back button returns to the previous view. Filters, tabs, search, and pagination that someone would share live in the URL. Opening in a new tab works.
 - **Contrast** 4.5:1 for body text and 3:1 for large text and meaningful icons, in light and dark.
 - **Reduced motion.** Every animation has a `prefers-reduced-motion: reduce` fallback. Content is visible without it [`reduced-motion`].
+- **Visible without scripts.** Content is visible at rest. A reveal that starts at `opacity: 0` and waits for a script to add a class ships a blank page when the script fails or runs late; hide it only under a class the script sets first (`.js .reveal`) or animate from visible with `@starting-style` [`hidden-at-rest`].
+- **Right to left.** Arabic, Persian, Urdu, and Hebrew pages set `dir` and `lang` and use logical sides (`ms-4`, `text-start`, `margin-inline-start`) [`rtl-physical`]. See [rtl.md](rtl.md).
 - **No horizontal scroll** at 375 wide, and the layout holds at 1920: the content width is capped and centered, the gutters grow.
 - **Forms** have labels (not placeholders as labels), the right `type` and `autocomplete`, errors next to the field in words, and the entered data kept after an error [`placeholder-label`].
 - **Nothing invented.** No customer counts, logo walls, testimonials, ratings, or case studies the user did not supply [`unverified-claim`, `invented-stat`].
@@ -43,7 +45,9 @@ These break the web for real people. They are Critical or Noticeable, whatever t
 
 ### Sites
 
-- The centered hero: tracked-caps eyebrow pill [`tracked-caps-label`] ("✨ New: AI-powered"), a gradient headline [`gradient-text`, `slop-gradient`], a subhead that repeats it, two buttons, and a blurred blob behind [`decorative-blob`]
+- The centered hero: tracked-caps eyebrow pill [`tracked-caps-label`] ("✨ New: AI-powered"), a gradient headline [`gradient-text`, `slop-gradient`] or one accent-colored word in it [`accent-word`], a subhead that repeats it, two buttons, and a blurred blob behind [`decorative-blob`]
+- "Learn more →" on every link and "Design · Engineering · Product" under every title [`template-punctuation`]
+- Testimonials with faces from a random-avatar service, placeholder images, Lorem ipsum [`placeholder-content`]
 - A hero that does not show the product, or shows a hand-drawn fake browser window
 - Three feature cards with an icon tile [`icon-tile`], a two-word title, and a sentence each, repeated for every section
 - Logo walls, testimonial grids with stock avatars, "Trusted by 10,000+ teams", "10x faster" [`unverified-claim`]

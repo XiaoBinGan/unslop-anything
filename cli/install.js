@@ -12,6 +12,16 @@ if (args[0] === "detect") {
   return;
 }
 
+if (args[0] === "record") {
+  process.exitCode = require(path.join(skill, "scripts", "record.js")).main(args.slice(1));
+  return;
+}
+
+if (args[0] === "hook") {
+  process.exitCode = require("./hook.js")(args.slice(1));
+  return;
+}
+
 if (args.includes("--version") || args.includes("-v")) {
   console.log(require(path.join(root, "package.json")).version);
   return;
@@ -45,6 +55,8 @@ const usage = `Usage:
   npx unslop-anything --project            install into this project instead of your home folder
   npx unslop-anything --dir <folder>       install into any skills folder
   npx unslop-anything detect [paths...]    scan mobile and web source for slop
+  npx unslop-anything record [--check]     record links, fields and handlers before a treatment, then check none went missing
+  npx unslop-anything hook [--project]     run the detector after each edit Claude Code makes (--remove takes it out)
   npx unslop-anything --version            print the package version`;
 
 function option(name) {

@@ -2838,7 +2838,9 @@ const rules = [
         if (!family || /^var\(|^(?:-apple-system|blinkmacsystemfont|system-ui|ui-[a-z-]+|serif|sans-serif|monospace|cursive|fantasy|math|emoji|inherit|initial|unset|revert|revert-layer)$/.test(family)) return;
         // Inter var, Inter Variable (@fontsource-variable/inter) and
         // InterVariable (Inter 4) name the same variable font (#575).
-        if (/^inter(?: var| ?variable)?$/.test(family)) inter.push(index);
+        // Inter Display is the same family cut for headings (#575). Inter Tight is a different
+        // optical size the existing test keeps out.
+        if (/^inter(?: var| ?variable| ?display)?$/.test(family)) inter.push(index);
         // A code/monospace font (JetBrains Mono, Fira Code, Source Code Pro, ...)
         // sets code blocks rather than pairing with Inter for page text (#831).
         else if (!/(?:^|[^\p{L}\p{M}\p{N}])(?:mono|code)(?:$|[^\p{L}\p{M}\p{N}])/u.test(family)) others.add(family);
@@ -4129,6 +4131,22 @@ const rules = [
           // A TableCell is a column header only inside a header context
           // (<thead> or <TableHeader>); anywhere else it stays reportable.
           if (name === "TableCell" && insideTableHeader(m.index)) continue;
+          hits.push(m.index);
+        }
+      }
+      if (stack === "js" || stack === "web") {
+        for (const m of matches(/["'`][^"'`\n]*\btracking-(?:wide|wider|widest|\[(?:0?\.(?:0[5-9]|[1-9])|[1-9])[^\]]*\])[^"'`\n]*["'`]/, code)) {
+          if (/\buppercase\b/.test(m[0]) || /\btext-(?:xl|[2-9]xl)\b/.test(m[0])) continue;
+          const px = /\btext-\[(\d+(?:\.\d+)?)px\]/.exec(m[0]);
+          if (px && +px[1] > 16) continue;
+          const owner = ownerTag(code, m.index);
+          const name = owner ? /^<([A-Za-z][\w:.-]*)/.exec(owner)?.[1] : null;
+          if (!name || /^(?:th|TableHead)$/.test(name) || /\/>$/.test(owner)) continue;
+          if (name === "TableCell" && insideTableHeader(m.index)) continue;
+          const open = code.lastIndexOf(`<${name}`, m.index);
+          if (open === -1 || code[open + owner.length - 1] !== ">") continue;
+          const text = /^[^<{}]*/.exec(code.slice(open + owner.length))[0].trim();
+          if (text.length > 60 || /\p{Ll}/u.test(text) || (text.match(/\p{Lu}/gu) || []).length < 3) continue;
           hits.push(m.index);
         }
       }
@@ -5461,11 +5479,14 @@ const rules = [
       // MUI's <CardMedia component="img"> renders a plain <img> too (#714).
       // <input type="image"> is an image submit button and needs alt the same way (#784).
       const budget = { spent: 0 };
-      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia|input)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|amp-img|AmpImg|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia|input)(?=[\s/>])/, code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
-        if ((tag.startsWith("<Image") || tag.startsWith("<Picture")) && !/\ssrc\s*=/.test(tag)) continue;
+        // React Native takes the picture in source= and its label in accessibilityLabel.
+        const rnFile = /\breact-native\b|\bStyleSheet\.create\b/.test(code);
+        const rnSource = stack !== "web" && rnFile && /\ssource\s*=/.test(tag);
+        if ((tag.startsWith("<Image") || tag.startsWith("<Picture")) && !/\ssrc\s*=/.test(tag) && !rnSource) continue;
         if (tag.startsWith("<Avatar.Image") && /\ssource\s*=/.test(tag) && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<CardMedia") && !/\scomponent\s*=\s*(?:"img"|'img'|\{\s*["'`]img["'`]\s*\})/.test(tag)) continue;
         if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|image(?![\w-]))/i.test(tag)) continue;
@@ -5478,14 +5499,17 @@ const rules = [
           if (expression === "alt" && !before.endsWith("=")) hasAltShorthand = true;
           if (expression.startsWith("...")) hasSpread = true;
         });
-        const hasAlt = /[\s:\[.]alt\]?\s*=/.test(stripped)
+        // alt={undefined}, alt={null} and an alt of only whitespace render as no alt at all.
+        const altUndefined = /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}/.test(tag) || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
+        const hasAlt = (!altUndefined && /[\s:\[.]alt\]?\s*=/.test(stripped))
           || hasAltShorthand
           || hasSpread
           || (stack === "web" && /\bv-bind\s*=\s*(?:"[^"]*\{\s*[^"]*\balt\s*(?::|[,}])[^"]*"|'[^']*\{\s*[^']*\balt\s*(?::|[,}])[^']*')/.test(tag))
           // A Vue v-bind of anything but an object literal (`imageAttrs`, `$attrs`, `props.image`) is a spread
           // that may carry alt, like JSX `{...imageAttrs}` (#830).
           || (stack === "web" && /(?<![\w:-])v-bind\s*=\s*(?:"\s*[^\s"{][^"]*"|'\s*[^\s'{][^']*')/.test(tag))
-          || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped));
+          || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped))
+          || (rnSource && /\saccessibilityLabel\s*=/.test(tag));
         // role="presentation" or role="none" is explicitly decorative (axe
         // image-alt agrees). Leading whitespace keeps data-role and a role=
         // buried inside another attribute value from counting; the value must
@@ -5497,7 +5521,10 @@ const rules = [
           /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
-        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
+        // An image hidden from assistive tech on purpose is not missing alt.
+        const hiddenFromAT =
+          /\baccessible\s*=\s*\{\s*false\s*\}|\bimportantForAccessibility\s*=\s*["']no["']|\baccessibilityElementsHidden\b|\baccessibilityHidden\s*\(\s*true\s*\)/.test(tag);
+        if (!hasAlt && !decorative && !(rnSource && hiddenFromAT) && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
       }
       return hits;
     },
@@ -5582,6 +5609,7 @@ const rules = [
         // aria-label is already exempt above.
         if (typeVal === "hidden" || typeVal === "submit") continue;
         if (/\{\s*\.\.\./.test(tag)) continue;
+        if (/\s\[(?:attr\.)?id\]\s*=/.test(tag)) continue;
         const id = /[\s:]id\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/.exec(tag);
         if (id && labelledBy.has(attrValue(id[1]))) continue;
         if (wrapped.some(([start, close]) => m.index > start && m.index < close)) continue;
@@ -6088,6 +6116,210 @@ const rules = [
           }
         }
         hits.push(m.index);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "hover-no-focus",
+    family: "accessibility",
+    severity: "minor",
+    stacks: ["web", "css"],
+    message: "A control is styled on hover and nothing in this file styles focus (first one in this file).",
+    fix: "Give every control you style on :hover a :focus-visible style in the palette, shown at once. If a shared stylesheet already draws focus for these controls, add hover-no-focus to ignoreRules.",
+    find({ code, stack }) {
+      const sheets = stylesheets(code, stack);
+      if (!sheets.length || sheets.some((s) => /:focus(?:-visible|-within)?(?![\w-])/.test(s.text))) return [];
+      const control = /(?:^|[\s>+~,(])(?:a|button|input|select|textarea|summary)(?![\w-])|\[role\s*=\s*["']?(?:button|link|tab|menuitem)|\.[\w-]*(?:btn|button|link|tab|nav|menu|cta)[\w-]*/i;
+      for (const sheet of sheets) {
+        for (const rule of styleRules(sheet.text)) {
+          if (!/:hover(?![\w-])/.test(rule.prelude) || !control.test(rule.prelude)) continue;
+          if (!/(?:^|[;\s])(?:color|background(?:-color)?|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
+          const at = sheet.text.lastIndexOf(rule.prelude, rule.start);
+          return [sheet.offset + (at === -1 ? rule.start : at)];
+        }
+      }
+      return [];
+    },
+  },
+  {
+    id: "accent-word",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "One word or phrase in a heading set apart by color, italics, or a highlight: the generated headline.",
+    fix: "Set the whole heading one way. If a phrase matters, give it its own line or its own size, or say it in the sentence under the heading.",
+    find({ code }) {
+      const hits = [];
+      const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-\[#[\da-f]{3,8}\]|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
+      for (const m of matches(/<(h[1-3])(?=[\s>])/i, code)) {
+        const open = tagEnd(code, m.index + 1);
+        if (open === -1) continue;
+        const close = code.slice(open, open + 800).search(new RegExp(`</${m[1]}\\s*>`, "i"));
+        if (close === -1) continue;
+        const inner = code.slice(open + 1, open + close);
+        const accents = [];
+        for (const c of matches(/<(span|em|i|strong|b|mark)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
+          const [, tag, attrs, text] = c;
+          if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
+          if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
+          const lower = tag.toLowerCase();
+          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);
+          const classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+          const styled = /\bstyle\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\{[^}]*\bcolor\s*:)/i.test(attrs);
+          if (lower === "em" || lower === "i" || lower === "mark" || styled || colorClass.test(` ${classText}`)) accents.push(c);
+        }
+        if (!accents.length || accents.length > 2) continue;
+        let rest = inner;
+        for (const a of accents) rest = rest.replace(a[0], " ");
+        if (!/\p{L}{2}/u.test(rest.replace(/<[^<>]*>/g, " ").replace(/\{[^{}]*\}/g, " "))) continue;
+        hits.push(open + 1 + accents[0].index);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "template-punctuation",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "Meta joined with middle dots, or an arrow glued to the end of a link or button label.",
+    fix: "Put each piece of meta on its own line, in its own column, or after a label. Let the label say where it goes, without the arrow.",
+    find({ code }) {
+      const hits = [];
+      const dot = "(?:[\\u00b7\\u2022]|&middot;|&#183;|&#xb7;|&bull;|&#8226;)";
+      const piece = "[^<>\"'`{}\\n\\u00b7\\u2022&]{1,40}";
+      for (const m of matches(new RegExp(`[\\p{L}\\p{N}]${piece}?\\s${dot}\\s${piece}\\s${dot}\\s[\\p{L}\\p{N}]`, "u"), code)) hits.push(m.index);
+      const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
+      for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?\\s${arrow}\\s*</(?:a|Link|NuxtLink|RouterLink|router-link|button|Button)\\s*>`, "u"), code)) hits.push(m.index);
+      for (const m of matches(new RegExp(`["'\`]\\p{L}[^"'\`\\n<>]{0,40}\\s(?:\\u2192|\\u00bb)["'\`]`, "u"), code)) hits.push(m.index);
+      return hits;
+    },
+  },
+  {
+    id: "placeholder-content",
+    family: "truthfulness",
+    severity: "noticeable",
+    message: "Placeholder people or content: a random-avatar service, a placeholder image, Lorem ipsum, John Doe, Acme, or 123,456.",
+    fix: "Use the real person, picture, or number, or mark the slot as a placeholder for the owner to fill. Never put a made-up face beside a quote.",
+    find({ code }) {
+      const hits = [];
+      const inPlaceholder = (index) => /placeholder\w*\s*[=:]\s*\{?\s*["'`][^"'`\n]*$/i.test(code.slice(code.lastIndexOf("\n", index) + 1, index));
+      const sources = [
+        /\b(?:i\.)?pravatar\.cc\b|\brandomuser\.me\/api\/portraits\b|\bthispersondoesnotexist\.com\b|\bxsgames\.co\/randomusers\b|\b(?:via\.)?placeholder\.com\b|\bplacehold\.co\b|\bdummyimage\.com\b|\bplacekitten\.com\b|\bpicsum\.photos\b|\bloremflickr\.com\b|\blorem ipsum\b/i,
+        /\b(?:John|Jane) Doe\b|(?<![\w-])Acme\s(?:Inc|Corp|Corporation|Co|Ltd|LLC)\b|(?<![\w.,])\$?(?:123,456|1,234,567)(?![\d,])/,
+      ];
+      for (const re of sources) {
+        for (const m of matches(re, code)) {
+          if (!inPlaceholder(m.index)) hits.push(m.index);
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "hidden-at-rest",
+    family: "motion",
+    severity: "noticeable",
+    stacks: ["web", "css"],
+    message: "Content hidden until a script adds a class. If the script fails or runs late, the page shows nothing there.",
+    fix: "Make it visible by default. Hide it only under a class the script sets first (.js .reveal), animate from visible with @starting-style, or drop the reveal.",
+    find({ code, stack }) {
+      const hits = [];
+      const hides = /(?:^|[;\s])(?:opacity\s*:\s*0(?:\.0*)?%?|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?=;|$)/;
+      const shows = /(?:^|[;\s])(?:opacity\s*:\s*(?:1(?:\.0*)?|100%)|visibility\s*:\s*visible)\s*(?:!important\s*)?(?=;|$)/;
+      const skip = /:(?:hover|focus|active|checked|disabled|empty|not|has|target|placeholder|invalid|focus-within|focus-visible|is|where)\b|::|\[(?:hidden|aria-|data-state|open|x-cloak)|(?:^|[\s.#])(?:html\.)?(?:js|has-js|js-enabled|no-js)(?![\w-])|-(?:enter|leave|appear|exit)(?:-from|-to|-active|-done)?(?![\w-])/i;
+      const reveal = /\.[\w-]*(?:reveal|fade|animate|anim|in-?view|aos|on-?scroll|scroll-?in|slide-?(?:in|up)|stagger|observe)[\w-]*|\[data-(?:aos|animate|reveal|sal|scroll|anim)/i;
+      const lastCompound = (sel) => sel.trim().split(/\s*[>+~]\s*|\s+/).pop();
+      for (const sheet of stylesheets(code, stack)) {
+        if (/@starting-style\b|animation-timeline\s*:/.test(sheet.text)) continue;
+        const rules = styleRules(sheet.text).map((r) => ({ ...r, body: sheet.text.slice(r.start, r.end) }));
+        const shown = rules.filter((r) => shows.test(r.body)).flatMap((r) => splitCssValue(r.prelude, ",").map((s) => s.trim()));
+        for (const r of rules) {
+          const hide = hides.exec(r.body);
+          if (!hide || /(?:^|[;\s])animation(?:-name)?\s*:/.test(r.body)) continue;
+          if (r.conditions.some((c) => /prefers-reduced-motion\s*:\s*reduce|\bprint\b/.test(c))) continue;
+          const revealed = splitCssValue(r.prelude, ",").map((s) => s.trim()).some((s) => {
+            if (!s || skip.test(s)) return false;
+            const last = lastCompound(s);
+            if (!reveal.test(last)) return false;
+            return shown.some((t) => {
+              if (t === s) return false;
+              const tLast = lastCompound(t);
+              if (/\[aria-|:/.test(t.slice(0, t.length - tLast.length) + tLast.slice(last.length))) return false;
+              if (tLast.startsWith(last) && /^(?:\.[\w-]+|\[[^\]]+\])+$/.test(tLast.slice(last.length))) return true;
+              return tLast === last && t.endsWith(s) && /\./.test(t.slice(0, t.length - s.length));
+            });
+          });
+          if (revealed) hits.push(sheet.offset + r.start + hide.index + hide[0].length - hide[0].trimStart().length);
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "animate-layout",
+    family: "motion",
+    severity: "minor",
+    stacks: ["js", "web", "css"],
+    message: "Width, height, position, or spacing animated. The browser lays out the page again on every frame.",
+    fix: "Animate transform and opacity instead: scaleX for a progress bar, translate for a slide, grid-template-rows for an accordion.",
+    find({ code, stack }) {
+      const hits = [];
+      const layout = /(?<![\w-])(?:width|height|top|left|right|bottom|margin(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|padding(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?)(?![\w-])/;
+      for (const m of matches(/(?<![\w-])transition(?:-property)?\s*:\s*([^;{}"'`<>\n]*)/, code)) {
+        if (layout.test(m[1])) hits.push(m.index);
+      }
+      if (stack === "js") {
+        for (const m of matches(/\btransition(?:Property)?\s*:\s*(["'`])([^"'`\n]*)\1/, code)) {
+          if (layout.test(m[2].replace(/(?<![\w-])(?:min|max)-(?:width|height)/g, ""))) hits.push(m.index);
+        }
+      }
+      for (const m of matches(/(?<![\w:-])transition-\[([^\]\s"'`]*)\]/, code)) {
+        if (layout.test(m[1].replace(/_/g, " "))) hits.push(m.index);
+      }
+      for (const m of matches(/@keyframes\s+([^\s{]+)\s*\{/, code)) {
+        if (LOADING_ANIMATION_NAME.test(m[1])) continue;
+        const brace = m.index + m[0].length - 1;
+        const end = closeIndex(code, brace);
+        const body = code.slice(brace, end === -1 ? undefined : end);
+        if (/(?:^|[{;\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?)\s*:/.test(body)) hits.push(m.index);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "rtl-physical",
+    family: "native-fit",
+    severity: "noticeable",
+    stacks: ["js", "web", "css"],
+    message: "Right-to-left screen laid out with left and right instead of start and end, or letter spacing on Arabic (first one in this file).",
+    fix: "Use logical sides: ms-/me-, ps-/pe-, start-/end-, text-start, rounded-s, border-s; in CSS margin-inline-start, inset-inline-start, text-align: start. Keep letter spacing at 0 on Arabic. See reference/rtl.md.",
+    find({ code, stack }) {
+      const rtlScript = /[\u0590-\u05ff\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]/;
+      const rtl = /\bdir\b[^\n]{0,60}["'`]rtl["'`]|(?<![\w-])direction\s*:\s*rtl\b/.test(code) || new RegExp(`${rtlScript.source}{3}`).test(code);
+      if (!rtl) return [];
+      if (/(?<![\w-])(?:rtl|ltr):|\[dir\s*=\s*["']?rtl|:dir\(\s*rtl\s*\)|\bI18nManager\b/.test(code)) return [];
+      const hits = [];
+      const physical = /(?<![\w:\[-])-?(?:m[lr]|p[lr]|border-[lr]|rounded-[lr]|rounded-[tb][lr]|scroll-[mp][lr])-[\w.\[\]/]+|(?<![\w:-])(?:text|float)-(?:left|right)(?![\w-])/;
+      for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(["'`])([^"'`\n]*)\1/, code)) {
+        const hit = physical.exec(m[2]);
+        if (hit) {
+          hits.push(m.index + m[0].indexOf(m[2]) + hit.index);
+          break;
+        }
+      }
+      const sheets = stylesheets(code, stack);
+      for (const sheet of sheets) {
+        const hit = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/.exec(sheet.text);
+        if (hit) {
+          hits.push(sheet.offset + hit.index);
+          break;
+        }
+      }
+      if (rtlScript.test(code)) {
+        const spaced = /(?<![\w:-])tracking-(?:wide|wider|widest|\[(?:0?\.\d*[1-9]|[1-9])[^\]]*\])|(?<![\w-])letter-spacing\s*:\s*(?:0?\.\d*[1-9]|[1-9])/.exec(code);
+        if (spaced) hits.push(spaced.index);
       }
       return hits;
     },
@@ -6768,6 +7000,6 @@ function main(argv) {
   return failing ? 2 : 0;
 }
 
-module.exports = { rules, scan, scanSource, blankComments, isSlopHue, main, STACK_BY_EXT };
+module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
