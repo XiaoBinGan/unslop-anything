@@ -4059,6 +4059,32 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow reads a shadow color after an arbitrary shadow property (issue #741)", () => {
+  const glow = (cls) =>
+    scanSource(`<div className="${cls}" />\n`, "Card.tsx", { kind: "web" })
+      .filter((f) => f.rule === "glow-shadow")
+      .map((f) => f.line);
+  // The arbitrary property ends at its `]`, so the classes after it are still read.
+  for (const cls of [
+    "[box-shadow:inset_0_1px_0_#fff] shadow-xl shadow-violet-500/50",
+    "[text-shadow:0_1px_0_#000] shadow-xl shadow-violet-500/50",
+    "shadow-xl shadow-violet-500/50",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [1], cls);
+  }
+  // A glow written as an arbitrary property itself still reports.
+  assert.deepStrictEqual(glow("[box-shadow:0_0_40px_#a855f7]"), [1]);
+  // Quiet: the arbitrary property alone, and neutral colors next to it.
+  for (const cls of [
+    "[box-shadow:0_1px_2px_rgba(0,0,0,0.1)]",
+    "[box-shadow:inset_0_1px_0_#fff] shadow-xl",
+    "[box-shadow:inset_0_1px_0_#fff] shadow-black/5",
+    "[box-shadow:inset_0_1px_0_#fff] shadow-gray-200",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [], cls);
+  }
+});
+
 test("glow-shadow ignores custom classes that merely contain a Tailwind shadow color (issue #740)", () => {
   const glow = (cls) =>
     scanSource(`<div className="${cls}" />\n`, "Menu.tsx", { kind: "web" })
