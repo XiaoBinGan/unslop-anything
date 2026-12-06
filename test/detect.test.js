@@ -3896,6 +3896,27 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
 });
 
+test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  const bound = [
+    '<input type="email" [placeholder]="emailHint" />',
+    '<textarea [attr.placeholder]="messageHint"></textarea>',
+    '<input type="email" [placeholder]="emailHint" [attr.aria-label]="emailLabel" />',
+    '<tpl><input type="email" [placeholder]="emailHint" /></tpl>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(bound, "login.component.html"), [1, 2, 4]);
+  assert.deepStrictEqual(lines('<ng-template><input [placeholder]="hint" aria-label="Email" /></ng-template>', "login.component.ts"), []);
+  const quiet = [
+    '<input type="email" data-placeholder="Email" />',
+    '<input type="email" [placeholder]="hint" title="Keep [placeholder]= out of a tooltip" aria-label="Email" />',
+    '<input type="hidden" [placeholder]="hint" />',
+    '<input type="submit" [placeholder]="hint" />',
+    '<mat-form-field><mat-label>Email</mat-label><input [attr.placeholder]="hint" /></mat-form-field>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(quiet, "profile.component.html"), []);
+});
+
 test("placeholder-label accepts Angular ARIA label bindings (issue #638)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
@@ -10581,6 +10602,30 @@ test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue
     "<Sparkle size={20} />",
     "<PiSparkle />",
   ].join("\n"), "Hero.tsx"), [1, 2, 3, 4]);
+});
+
+test("sparkle-icon flags Blade UI Kit's Heroicons and Lucide sparkle components", () => {
+  const lines = (src) => scanSource(src, "toolbar.blade.php", { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-sparkles class="h-4 w-4" />',
+    '<x-heroicon-s-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkle class="h-4 w-4" />',
+  ].join("\n")), [1, 2, 3, 4]);
+
+  // Other Blade icons, and component names that only share the prefix, stay quiet.
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-star class="h-4 w-4" />',
+    '<x-lucide-zap class="h-4 w-4" />',
+    '<x-heroicon-o-sparkles-chart />',
+  ].join("\n")), []);
+
+  // The Material Design Icons font and Font Awesome's wand sparkle are the same icon.
+  assert.deepStrictEqual(scanSource('<i class="mdi mdi-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-wand-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-star" />\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
 });
 
 test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)", () => {
