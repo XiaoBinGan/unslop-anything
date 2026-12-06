@@ -5717,6 +5717,20 @@ test("glass-everywhere counts a BackdropFilter and its ImageFilter.blur once (is
   );
 });
 
+test("glass-everywhere counts Compose Haze surfaces (issue #573)", () => {
+  const rulesFor = (src, file = "HomeScreen.kt") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+  // Issue #573 repro: three Haze surfaces in one file are reported once, at the first.
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeEffect(state = hazeState))\nTopAppBar(modifier = Modifier.hazeEffect(state = hazeState))\nNavigationBar(modifier = Modifier.hazeEffect(state = hazeState))\n"), [1]);
+  assert.deepStrictEqual(rulesFor("Column(Modifier.hazeChild(state = hazeState))\nRow(Modifier.hazeChild(state = hazeState))\nBox(Modifier.hazeEffect(state = hazeState))\n"), [1]);
+  // Near misses: a single or a pair of surfaces, the content under the glass, and a plain blur.
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeEffect(state = hazeState))\nText(\"a\")\n"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeSource(state = s))\nTopAppBar(Modifier.hazeSource(state = s))\nNav(Modifier.hazeSource(state = s))\n"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.blur(20.dp))\nRow(Modifier.blur(20.dp))\nColumn(Modifier.blur(20.dp))\n"), []);
+  // react-native-blur's VibrancyView is a glass surface too.
+  assert.deepStrictEqual(scanSource('<VibrancyView blurType="light" /><VibrancyView blurType="light" /><VibrancyView blurType="light" />\n', "Row.tsx", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line), [1]);
+  assert.deepStrictEqual(scanSource('<VibrancyView blurType="light" /><VibrancyView blurType="light" />\n', "Row.tsx", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line), []);
+});
+
 test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   const blur = (style) => `let v = UIVisualEffectView(effect: UIBlurEffect(style: .${style}))`;
   const two = ["import UIKit", blur("systemMaterial"), blur("systemThinMaterial")].join("\n");
