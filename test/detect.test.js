@@ -7522,6 +7522,17 @@ test("default-lucide flags three stock feature icons once, on the import line", 
   assert.deepStrictEqual(rulesFor('import { Users, Lock, Globe, Bell, Star, Heart, CheckCircle } from "lucide-react";\n'), []);
 });
 
+test("default-lucide reads a CommonJS require of three stock feature icons", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket, Shield } = require("lucide-react");\n<Zap /><Rocket /><Shield />\n'), ["default-lucide"]);
+  // Two icons are not a grid, and another package is not Lucide.
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket } = require("lucide-react");\n<Zap /><Rocket />\n'), []);
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket, Shield } = require("some-icons");\n<Zap /><Rocket /><Shield />\n'), []);
+});
+  // The rest of the stock set counts the same way.
+  assert.deepStrictEqual(scanSource('import { Flame, Gauge, Blocks } from "lucide-react";\n', "a.tsx").map((f) => f.rule), ["default-lucide"]);
+  assert.deepStrictEqual(scanSource('<i className="i-lucide-flame" /><i className="i-lucide-gauge" /><i className="i-lucide-blocks" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["default-lucide"]);
+
 test("default-lucide counts Lucide icons named as Iconify strings (issue #653)", () => {
   const lucideLines = (src, file = "Features.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-lucide").map((f) => f.line);
   const nuxt = '<script setup>\nconst features = [\n  { icon: "i-lucide-zap", title: "Fast" },\n  { icon: "i-lucide-rocket", title: "Launch" },\n  { icon: "i-lucide-shield-check", title: "Secure" },\n];\n</script>\n';
