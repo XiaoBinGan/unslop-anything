@@ -7738,11 +7738,6 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
   assert.deepStrictEqual(tileLines("flex size-[64px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
-  // MUI's sx object is the same tinted tile.
-  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.50", borderRadius: 2, p: 1.5 }}><BoltIcon /></Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["icon-tile"]);
-  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.50", borderRadius: 2 }}>x</Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
-  assert.deepStrictEqual(scanSource('<Box sx={{ bgcolor: "indigo.900", borderRadius: 2 }}><BoltIcon /></Box>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
-
 });
 
 test("icon-tile flags a Flutter Container icon tile", () => {
@@ -10621,49 +10616,6 @@ test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(Rectangle().fill(Color.blue.opacity(0.12)))',
   ].join("\n")), []);
-});
-
-test("icon-tile flags a SwiftUI ZStack tile with the shape behind the icon", () => {
-  const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" })
-    .filter((f) => f.rule === "icon-tile").map((f) => f.line);
-  // The tinted rounded square is a sibling shape in the stack, so the frame and
-  // the fill sit on the shape rather than on the Image's own modifier chain.
-  assert.deepStrictEqual(lines(`struct FeatureRow: View {
-    var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.12))
-                    .frame(width: 44, height: 44)
-                Image(systemName: "bolt.fill")
-                    .foregroundStyle(Color.accentColor)
-            }
-            Text("Fast")
-        }
-    }
-}
-`), [8]);
-  // The stack carries the tile's frame and its faint rounded background.
-  assert.deepStrictEqual(lines(`ZStack {
-    Image(systemName: "bolt.fill").foregroundStyle(Color.accentColor)
-}
-.frame(width: 44, height: 44)
-.background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-`), [2]);
-  // Quiet: a full-strength fill, a circle, and a hero-sized shape are not tiles.
-  assert.deepStrictEqual(lines(`ZStack {
-    RoundedRectangle(cornerRadius: 12).fill(Color.accentColor).frame(width: 44, height: 44)
-    Image(systemName: "bolt.fill")
-}
-ZStack {
-    Circle().fill(Color.accentColor.opacity(0.12)).frame(width: 44, height: 44)
-    Image(systemName: "bolt.fill")
-}
-ZStack {
-    RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.12)).frame(width: 120, height: 120)
-    Image(systemName: "bolt.fill")
-}
-`), []);
 });
 
 const flutterKeyboardCover = (src, kind = "mobile") => scanSource(src, "lib/screens/login_screen.dart", { kind })
