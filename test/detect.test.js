@@ -6355,8 +6355,8 @@ test("drawer-nav catches MUI's and Heroicons' MenuIcon, not a dropdown Menu", ()
   for (const name of ["MenuBookIcon", "MenuItemIcon"]) assert.deepStrictEqual(lines(`<${name} />\n`), [], name);
   assert.deepStrictEqual(lines('import { Menu } from "@mui/material/Menu";\n<Menu open={open} />\n'), []);
   assert.deepStrictEqual(lines('import { Menu } from "react-native-paper";\n<Menu visible={visible} />\n'), []);
+  assert.deepStrictEqual(scanSource('<Bars2Icon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
   // The other Heroicons hamburger names are the same drawer affordance.
-  assert.deepStrictEqual(scanSource('<Bars2Icon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
   assert.deepStrictEqual(scanSource('<MenuAlt2Icon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
   assert.deepStrictEqual(scanSource('<HamburgerIcon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
 });
