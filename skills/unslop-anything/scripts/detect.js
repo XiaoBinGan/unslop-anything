@@ -3775,7 +3775,7 @@ const rules = [
     severity: "noticeable",
     stacks: ["swift", "js", "dart", "xml", "kotlin", "css", "web"],
     message: "Text that ignores the user's text size setting.",
-    fix: "Use platform text styles (.body, MaterialTheme.typography, textTheme) or scale custom sizes (relativeTo:, UIFontMetrics, sp). Then check the screen at the largest size.",
+    fix: "Use platform text styles (.body, MaterialTheme.typography, textTheme) or scale custom sizes (relativeTo:, UIFontMetrics, sp). On the web, drop text-size-adjust: none (use 100% to stop landscape inflation). Then check the screen at the largest size.",
     find({ code, stack }) {
       // A stylesheet turns the user's text size off with text-size-adjust: none, which
       // iOS and Android both honour.
