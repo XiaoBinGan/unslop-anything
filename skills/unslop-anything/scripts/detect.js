@@ -5740,6 +5740,12 @@ const rules = [
       // A name wrapped in one inline element ("Welcome back, <strong>{name}</strong>",
       // "<b>{{ name }}</b>", #828) is allowed right after the comma.
       const hits = [];
+      // The spans of <code> and <pre>, read once so a greeting in a code sample is skipped.
+      const codeBlocks = [];
+      for (const t of matches(/<(code|pre)(?=[\s/>])[^>]*>/gi, code)) {
+        const end = code.toLowerCase().indexOf(`</${t[1].toLowerCase()}>`, t.index + t[0].length);
+        if (end !== -1) codeBlocks.push([t.index, end]);
+      }
       const prefixPattern = /\b(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*$/iu;
       const wrappedEndBoundary = /^(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$)/iu;
       let greetingCode;
@@ -5790,6 +5796,9 @@ const rules = [
         if (m[0].includes("<%-") && !/\.ejs$/i.test(file)) continue;
         // A greeting inside a log call is not shown to a returning user (#474).
         if (insideLogCall(code, m.index, stack)) continue;
+        // A docs page that prints the greeting as a code sample is not a greeting
+        // (#981): <code>Welcome back, {name}</code> and the same inside <pre>.
+        if (codeBlocks.some(([a, b]) => m.index > a && m.index < b)) continue;
         hits.push(m.index);
       }
       return hits;

@@ -2319,6 +2319,15 @@ test("hexColors reads #RRGGBBAA, #RGB and #RGBA (issue #41)", () => {
   assert.deepStrictEqual(scanSource(blackShort, "a.css"), []);
 });
 
+test("welcome-back skips a greeting inside a code sample (issue #981)", () => {
+  const rulesFor = (src) => scanSource(src, "Docs.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<code>Welcome back, {name}</code>\n"), []);
+  assert.deepStrictEqual(rulesFor("<pre>Welcome back, {name}</pre>\n"), []);
+  // The same greeting on the page still reports, including right after a code block.
+  assert.deepStrictEqual(rulesFor("<h1>Welcome back, {name}</h1>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<code>x</code><h1>Welcome back, {name}</h1>\n"), ["welcome-back"]);
+});
+
 test("welcome-back fires with or without '!'", () => {
   const withName = "export const A = () => <h1>Welcome back, {name}</h1>;\n";
   const bare = "export const B = () => <h1>Welcome back</h1>;\n";
