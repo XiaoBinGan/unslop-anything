@@ -5650,6 +5650,38 @@ test("drawer-nav catches Heroicons Bars3Icon, Tabler IconMenu2 and Ionic IonMenu
   assert.deepStrictEqual(lines("<IonTabs>\n  <IonTabBar slot=\"bottom\" />\n</IonTabs>\n"), []);
 });
 
+test("drawer-nav catches MUI's and Heroicons' MenuIcon, not a dropdown Menu", () => {
+  const lines = (src, file = "TopBar.tsx") => scanSource(src, file, { kind: "universal" }).filter((f) => f.rule === "drawer-nav").map((f) => [f.line, f.severity]);
+  // MUI names the AppBar hamburger MenuIcon, from @mui/icons-material/Menu.
+  const mui = [
+    'import MenuIcon from "@mui/icons-material/Menu";',
+    'import { AppBar, IconButton } from "@mui/material";',
+    "",
+    "export function TopBar({ onOpen }) {",
+    "  return (",
+    "    <AppBar>",
+    '      <IconButton aria-label="Open navigation" onClick={onOpen}>',
+    "        <MenuIcon />",
+    "      </IconButton>",
+    "    </AppBar>",
+    "  );",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(mui), [[1, "noticeable"]]);
+  // Heroicons v1 exported the same name.
+  assert.deepStrictEqual(lines('import { MenuIcon } from "@heroicons/react/outline";\n\n<MenuIcon className="h-6 w-6" />\n'), [[1, "noticeable"]]);
+  // Reported once per file, as for the other hamburgers.
+  assert.deepStrictEqual(lines("<MenuIcon />\n<MenuIcon />\n"), [[1, "noticeable"]]);
+  // Near misses stay quiet, and so does the Menu dropdown component.
+  for (const name of ["MenuBookIcon", "MenuItemIcon"]) assert.deepStrictEqual(lines(`<${name} />\n`), [], name);
+  assert.deepStrictEqual(lines('import { Menu } from "@mui/material/Menu";\n<Menu open={open} />\n'), []);
+  assert.deepStrictEqual(lines('import { Menu } from "react-native-paper";\n<Menu visible={visible} />\n'), []);
+  // The other Heroicons hamburger names are the same drawer affordance.
+  assert.deepStrictEqual(scanSource('<Bars2Icon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
+  assert.deepStrictEqual(scanSource('<MenuAlt2Icon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
+  assert.deepStrictEqual(scanSource('<HamburgerIcon />\n', "a.tsx", { kind: "mobile" }).map((f) => f.rule), ["drawer-nav"]);
+});
+
 test("drawer-nav catches React Native Paper's icon=\"menu\" (issue #226)", () => {
   const lines = (src, file = "Header.tsx") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => [f.line, f.severity]);
   // Issue #226 repro:
