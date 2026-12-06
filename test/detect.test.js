@@ -461,6 +461,10 @@ test("oops-error reads the non-English dead ends", () => {
   assert.deepStrictEqual(rulesFor("<p>出错了</p>\n"), ["oops-error"]);
   assert.deepStrictEqual(rulesFor("<p>エラーが発生しました</p>\n"), ["oops-error"]);
   assert.deepStrictEqual(rulesFor("<p>出错了，请重试</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Quelque chose s'est mal passé.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>自动备份，永不出错</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<label>发生错误时通知我</label>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Etwas ist schiefgelaufen. Bitte lade die Seite neu.</p>\n"), []);
   assert.deepStrictEqual(rulesFor("<p>エラーが発生しました。接続を確認してください</p>\n"), []);
 });
 
