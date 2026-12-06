@@ -1212,6 +1212,14 @@ test("template-theme catches React Native NewAppScreen starter (issue #843)", ()
   assert.deepStrictEqual(scanSource(legacySideEffect, "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
 });
 
+test("transition-all reads the arbitrary transition-[all] class (issue #978)", () => {
+  const rulesFor = (src, file = "a.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[all] duration-300" />\n'), ["transition-all"]);
+  // A named property in the arbitrary class is the fix, not the tell.
+  assert.deepStrictEqual(rulesFor('<div className="transition-[color] duration-300" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="transition-all duration-300" />\n'), ["transition-all"]);
+});
+
 test("transition-all flags `all` anywhere in a transition list", () => {
   const flagged = ".x { transition: color .2s, all .3s; }\n";
   assert.deepStrictEqual(scanSource(flagged, "a.css").map((f) => f.rule), ["transition-all"]);
