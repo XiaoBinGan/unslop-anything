@@ -3124,8 +3124,7 @@ const rules = [
         }
       }
       if (stack === "swift") {
-        // A square Capsule is a circle: the same dot in SwiftUI's other shape.
-        for (const m of matches(/\b(?:Circle|Capsule)\s*\(\s*(?:style\s*:\s*\.\w+\s*)?\)/, code)) {
+        for (const m of matches(/\bCircle\(\)/, code)) {
           const f = /^[\s\S]{0,200}?\.frame\(\s*width:\s*(\d+(?:\.\d+)?)\s*,\s*height:\s*(\d+(?:\.\d+)?)/.exec(code.slice(m.index, m.index + 260));
           if (f && small(+f[1]) && +f[1] === +f[2]) hits.push(m.index);
         }
@@ -3133,10 +3132,7 @@ const rules = [
       if (stack === "kotlin") {
         for (const m of matches(/\.size\(\s*(\d+)\.dp\s*\)/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
-          // CircleShape is a circle; a RoundedCornerShape whose radius is at least half the
-          // size draws the same dot.
-          const shape = /CircleShape/.test(around) || [...matches(/RoundedCornerShape\(\s*(\d+(?:\.\d+)?)\.dp\s*\)/g, around)].some((s) => +s[1] * 2 >= +m[1]);
-          if (small(+m[1]) && shape) hits.push(m.index);
+          if (small(+m[1]) && /CircleShape/.test(around)) hits.push(m.index);
         }
       }
       if (stack === "dart") {
@@ -3154,11 +3150,6 @@ const rules = [
           }
         }
 
-        // SizedBox.square(dimension: 8) with a circle decoration draws the same dot.
-        for (const m of matches(/SizedBox\.square\(\s*dimension:\s*(\d+(?:\.\d+)?)/g, code)) {
-          const around = code.slice(m.index, m.index + 300);
-          if (small(+m[1]) && /BoxShape\.circle/.test(around)) hits.push(m.index);
-        }
         if (code.includes("CircleAvatar")) {
           // Small CircleAvatar with no image or child draws the same status dot (issue #560).
           const radiusArg = /\s*radius\s*:\s*/y;
