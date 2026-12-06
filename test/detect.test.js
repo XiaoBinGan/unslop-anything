@@ -10731,5 +10731,7 @@ test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () =>
   assert.deepStrictEqual(lines(".a {\n  @apply uppercase;\n}\n"), []);
   assert.deepStrictEqual(lines(".a {\n  @apply tracking-widest;\n}\n"), []);
   assert.deepStrictEqual(lines(".a {\n  @apply normal-case tracking-widest;\n}\n"), []);
+  assert.deepStrictEqual(lines("th {\n  @apply text-xs uppercase tracking-wider;\n}\n"), []);
+  assert.deepStrictEqual(lines(".fields thead th {\n  @apply uppercase tracking-wide;\n}\n"), []);
 });
 
