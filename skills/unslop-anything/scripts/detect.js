@@ -2916,7 +2916,7 @@ const rules = [
           if (seen.has(key)) return { key };
           let stop = open + 1;
           while (stop < css.length && css[stop] !== "{" && css[stop] !== "}") stop++;
-          return { text: css.slice(open + 1, stop), key };
+          return { text: css.slice(open + 1, stop), key, open, stop };
         };
         const round = (d, w) => {
           if (!d) return false;
@@ -2937,10 +2937,14 @@ const rules = [
         const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])width\\s*:\\s*[^;}]+`, "gi");
         const scanCss = (css, offset) => {
           const seen = new Set();
+          // Every width in one rule shares that rule's scope, so the rule around a match is
+          // found once instead of once per declaration: the scans stay linear on a long sheet.
+          let around = null;
           for (const m of matches(widthRx, css)) {
-            const r = scope(css, m.index, seen);
+            const r = around && m.index > around.open && m.index < around.stop ? around : scope(css, m.index, seen);
             if (!r || seen.has(r.key)) continue;
             seen.add(r.key);
+            if (r.open !== undefined) around = r;
             const w = measure(effective(r.text, "width"));
             if (!small(w)) continue;
             if (measure(effective(r.text, "height")) !== w) continue;
