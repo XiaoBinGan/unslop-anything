@@ -5170,16 +5170,6 @@ const rules = [
       // Setting the width to zero (`outline-width: 0` in CSS, `outlineWidth: 0`
       // in a JS style object, #263) hides the focus ring just the same.
       for (const m of matches(/(?:outline-width|outlineWidth)\s*:\s*["']?0(?:px)?(?![.\d])\b["']?/, code)) removals.push(m.index);
-      // An outline painted with a transparent color is drawn but invisible, so
-      // it hides the focus ring like `outline: none` does: `outline: 2px solid
-      // transparent` and `outline-color: transparent`. Every replacement below
-      // reads a transparent outline as no ring, the same way a transparent
-      // box-shadow is no ring.
-      const invisible = new Set();
-      for (const m of matches(/\boutline(?:-color|Color)?\s*:\s*[^;{}]*\btransparent\b/i, code)) {
-        removals.push(m.index);
-        invisible.add(m.index);
-      }
       // A removal in a stylesheet rule is judged by that rule, not by the
       // file (#496): a focus rule may draw its own ring, and a :focus-visible
       // rule only covers the element it styles. A removal anywhere else
@@ -5217,12 +5207,6 @@ const rules = [
       // names a style: `outline: 2px` alone resets the style to none.
       const restoresOutline = (at, end) => {
         const tail = code.slice(at + 1, end);
-        // A transparent outline hides the ring only while no later declaration
-        // gives it a color (`outline: 2px solid transparent; outline-color: #2563eb`).
-        if (/^\s*outline(?:-color|Color)?\s*:\s*[^;{}]*\btransparent\b/i.test(code.slice(at, end))) {
-          const color = [...tail.matchAll(/\boutline-color\s*:\s*([^;]*)/gi)].pop();
-          if (color && !/\btransparent\b/i.test(color[1])) return true;
-        }
         const later = /\boutline\s*:\s*([^;]*)/i.exec(tail);
         if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) return true;
         const last = (re) => [...tail.matchAll(re)].pop();
@@ -5264,9 +5248,6 @@ const rules = [
       // A rule inside `@media print` does not cover a removal on screen.
       const covers = (key, rule) => visibleFor.has(key) && [...visibleFor.get(key).values()].some((conditions) => conditions.every((c) => rule.conditions.includes(c)));
       const fileHasFocusVisible = /focus-visible/.test(code);
-      // A transparent outline after another removal in the same rule is that
-      // same ring again, not a second finding.
-      const reportedRules = new Set();
       for (const at of removals) {
         const rule = ruleAt(at);
         if (!rule) {
@@ -5280,15 +5261,18 @@ const rules = [
         if (restoresOutline(at, rule.end)) continue;
         // Each selector of a list needs its own replacement; only `:not(:focus-visible)` exempts itself (#618).
         if (covers("*", rule) || rule.parts.every((s) => /:not\((?:[^)]*,)?\s*:focus-visible\s*(?:,[^)]*)?\)/.test(s) || covers(focusTarget(s), rule))) continue;
-        if (invisible.has(at) && reportedRules.has(rule)) continue;
-        reportedRules.add(rule);
         hits.push(at);
       }
       // A Tailwind v3 project keeps component classes in `@apply`, and the
       // at-rule removes the focus ring like the same classes in a class string
       // (issue #706). Each line is judged on its own, by the same rule.
       for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\boutline-(?:none|hidden|0)\b[^;{}\n]*/g, code)) {
-        if (keepsFocusStyle(m[0])) continue;
+        const open = code.lastIndexOf("{", m.index);
+        const close = code.indexOf("}", m.index);
+        const sel = code.slice(code.lastIndexOf("}", open) + 1, open);
+        const applied = [...code.slice(open + 1, close === -1 ? undefined : close).matchAll(/@apply\b([^;{}\n]*)/g)].map((a) => a[1]).join(" ");
+        if (keepsFocusStyle(applied)) continue;
+        if (/:focus/.test(sel) && /(?<![\w:-])(?:ring|border|shadow|outline)-(?!none\b|0\b|hidden\b|offset)/.test(applied)) continue;
         const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
         hits.push(m.index + at);
       }

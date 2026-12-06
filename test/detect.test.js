@@ -3186,25 +3186,6 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus-visible:ring-2" />\n'), []);
 });
 
-test("focus-removed flags an outline drawn with a transparent color", () => {
-  const lines = (src, file = "a.css") =>
-    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
-
-  // A transparent outline is drawn but invisible, so the focus ring is gone:
-  // the shorthand, the longhand, the JS style key, in a stylesheet or a tag.
-  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; }\n"), [1]);
-  assert.deepStrictEqual(lines(".btn:focus { outline-color: transparent; }\n"), [1]);
-  assert.deepStrictEqual(lines(".btn:focus {\n  outline: 2px solid transparent;\n  outline-offset: 2px;\n}\n"), [2]);
-  assert.deepStrictEqual(lines('<input style={{ outlineColor: "transparent" }} />\n', "a.tsx"), [1]);
-  // Quiet: a visible outline or ring in the same rule, or a :focus-visible rule
-  // for the element. One rule hides the ring once, not once per declaration.
-  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; outline-color: #2563eb; }\n"), []);
-  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; outline: 2px solid #2563eb; }\n"), []);
-  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; box-shadow: 0 0 0 3px #2563eb; }\n"), []);
-  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; }\n.btn:focus-visible { outline: 2px solid #2563eb; }\n"), []);
-  assert.deepStrictEqual(lines(".a { outline: none; outline: 2px solid transparent; }\n"), [1]);
-});
-
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
   const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<input className="rounded border px-3 focus:outline-hidden" />\n'), ["focus-removed"]);
