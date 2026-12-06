@@ -152,6 +152,22 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("safe-area-off flags a scroll view that drops automatic content insets", () => {
+  const lines = (src) => scanSource(src, "FeedViewController.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+  const UIKit = "import UIKit\n\nfinal class FeedController: UITableViewController {\n  override func viewDidLoad() {\n    super.viewDidLoad()\n    tableView.contentInsetAdjustmentBehavior = .never\n  }\n}\n";
+  assert.deepStrictEqual(lines(UIKit), [6]);
+  assert.deepStrictEqual(lines("scrollView.contentInsetAdjustmentBehavior = . never\n"), [1]);
+  const quiet = [
+    "tableView.contentInsetAdjustmentBehavior = .automatic\n",
+    "tableView.contentInsetAdjustmentBehavior = .always\n",
+    "tableView.contentInsetAdjustmentBehavior = .scrollContent\n",
+    "if tableView.contentInsetAdjustmentBehavior == .never { }\n",
+    "// tableView.contentInsetAdjustmentBehavior = .never\n",
+    "let adjusted = scrollView.contentInsetAdjustmentBehavior\n",
+  ];
+  for (const src of quiet) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("fixed-text-size catches UIFont italic and monospaced system fonts at a fixed size (issue #459)", () => {
   const linesOf = (src) => scanSource(src, "Fonts.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const fixed = "import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet b = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlet c = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)\nlet d = UIFont.systemFont(ofSize: 15)\n";
