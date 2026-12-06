@@ -1345,6 +1345,15 @@ test("vague-button reads a UIButton.Configuration title (issue #846)", () => {
   assert.deepStrictEqual(lines('var configuration = UIButton.Configuration.filled()\nconfiguration.title = "Save address"\n'), []);
 });
 
+test("vague-button reads an optional UIButton.Configuration (issue #979)", () => {
+  const rulesFor = (src) => scanSource(src, "Pay.swift", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('var config: UIButton.Configuration? = .filled()\nconfig?.title = "Submit"\n'), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor('var config: UIButton.Configuration! = .filled()\nconfig!.title = "Submit"\n'), ["vague-button"]);
+  // A real title still stays quiet, and so does the plain declaration it already read.
+  assert.deepStrictEqual(rulesFor('var config: UIButton.Configuration? = .filled()\nconfig?.title = "Save changes"\n'), []);
+  assert.deepStrictEqual(rulesFor('var config: UIButton.Configuration = .filled()\nconfig.title = "Submit"\n'), ["vague-button"]);
+});
+
 test("vague-button reads a UIButton.Configuration declared with its type (issue #855)", () => {
   const lines = (src) => scanSource(src, "CheckoutViewController.swift", { kind: "mobile" }).filter((f) => f.rule === "vague-button").map((f) => f.line);
   // The type written once, the style in the short form, for var and let and every style.

@@ -5810,7 +5810,9 @@ const rules = [
       // in the same file (issue #846), or from the short form once the type is written:
       // `var config: UIButton.Configuration = .filled()` (issue #855).
       const configVars = new Set([...code.matchAll(/\b(?:let|var)\s+(\w+)[^=\n]*=\s*UIButton\.Configuration\.\w+\s*\(/g)].map((c) => c[1]));
-      for (const c of code.matchAll(/\b(?:let|var)\s+(\w+)\s*:\s*UIButton\.Configuration\s*=\s*\.\w+\s*\(/g)) configVars.add(c[1]);
+      // The type may be optional or implicitly unwrapped: the `?` / `!` sits between the
+      // type and the `=` (issue #979).
+      for (const c of code.matchAll(/\b(?:let|var)\s+(\w+)\s*:\s*UIButton\.Configuration[?!]?\s*=\s*\.\w+\s*\(/g)) configVars.add(c[1]);
       const hits = [...matches(/(?:title|label|text)\s*[=:]\s*\{?\s*["'](?:Submit|Click here|Tap here)["']/i, code)]
         .filter((m) => {
           const before = code.slice(Math.max(0, m.index - 80), m.index);
