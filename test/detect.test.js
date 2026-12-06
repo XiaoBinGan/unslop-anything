@@ -3434,6 +3434,14 @@ test("nested-cards flags Bootstrap .card and Tailwind card classes nested in eac
   assert.deepStrictEqual(lines('export const A = () => (\n  <div onClick={() => log(\'class="card"\')}>\n    <div className="card">x</div>\n  </div>\n);\n', "A.tsx"), []);
   // JSX className and shadcn's bg-card count too.
   assert.deepStrictEqual(lines('export const A = () => (\n  <div className="rounded-lg ring-1 bg-card">\n    <section className="rounded-md border shadow">x</section>\n  </div>\n);\n', "A.tsx"), [2]);
+  // A surface container nests like a card: MUI's Paper, Chakra's Surface, Vuetify's v-sheet,
+  // and Shoelace's s-card.
+  assert.deepStrictEqual(scanSource('<Paper><Paper>x</Paper></Paper>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<s-card><s-card>x</s-card></s-card>\n', "a.html", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<v-sheet><v-sheet>x</v-sheet></v-sheet>\n', "a.vue", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<Surface><Surface>x</Surface></Surface>\n', "a.vue", { kind: "web" }).map((f) => f.rule), ["nested-cards"]);
+  assert.deepStrictEqual(scanSource('<Paper>x</Paper>\n', "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
 });
 
 test("nested-cards flags PascalCase kit cards like IonCard, VCard, QCard and ElCard (issue #245)", () => {
