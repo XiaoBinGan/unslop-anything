@@ -4649,11 +4649,13 @@ const rules = [
       // attribute (`onKeyDown={(e) => ...}`) does not hide the click handler after it.
       // An icon written as <i> (Font Awesome, Bootstrap Icons) or an inline <svg> with a click
       // handler is just as unreachable by keyboard (#358); <input>, <iframe> and <svgIcon> are other tags.
+      // A tiny text link is often an inline <small> or <strong> with the handler on it, which the
+      // browser does not focus either. A clickable <Card> or <Paper> renders a div too.
       const budget = { spent: 0 };
       const quoted = [];
       let quotedIdx = 0;
       // MUI and Chakra layout components (Box, Stack, Flex, Grid, Typography) render a div, p or span (#713).
-      for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg|Box|Stack|Flex|Grid|Typography)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|small|strong|em|b|i|svg|mark|code|time|blockquote|abbr|cite|kbd|samp|sub|sup|del|ins|Box|Stack|Flex|Grid|Typography|Card|Paper)(?=[\s/>])/, code)) {
         while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
         if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;

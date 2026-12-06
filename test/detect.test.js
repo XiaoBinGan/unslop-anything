@@ -6041,6 +6041,50 @@ test("clickable-div flags onClick on MUI and Chakra layout components like Box a
   }
 });
 
+test("clickable-div flags click handlers on inline text elements like small and strong", () => {
+  const lines = (src, file = "ReviewCard.tsx") =>
+    scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+
+  // A "Show more" or "Reply" written as inline text is a link without a link: the browser
+  // does not focus a <small> or a <strong>, so the handler is mouse-only.
+  const repro = [
+    "export function ReviewCard({ expanded, onToggle }) {",
+    "  return (",
+    '    <p className="review">',
+    "      Ate here twice, still good.",
+    '      <small onClick={onToggle}>{expanded ? "Show less" : "Show more"}</small>',
+    "      <strong onClick={onToggle}>Reply</strong>",
+    "    </p>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), [5, 6]);
+
+  for (const tag of ["small", "strong", "em", "b"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle}>More</${tag}>\n`), [1], tag);
+    assert.deepStrictEqual(lines(`<${tag} @click="toggle">More</${tag}>\n`, "More.vue"), [1], tag);
+    // An interactive role with a tabIndex keeps it quiet, like a div.
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} role="button" tabIndex={0}>More</${tag}>\n`), [], tag);
+    // Without a click handler there is nothing to report.
+    assert.deepStrictEqual(lines(`<${tag}>More</${tag}>\n`), [], tag);
+  }
+
+  // Longer custom tags that only start the same way are not inline text.
+  for (const tag of ["small-print", "strong-bar", "em-card", "b-chip"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} />\n`), [], tag);
+  }
+  // The other inline text elements are the same unreachable control.
+  for (const tag of ["mark", "code", "time", "blockquote", "abbr", "cite", "kbd", "samp", "sub", "sup", "del", "ins"]) {
+    assert.deepStrictEqual(scanSource(`<${tag} onClick={go}>x</${tag}>\n`, "a.tsx").map((f) => f.rule), ["clickable-div"], tag);
+  }
+
+});
+  // A clickable <Card> or <Paper> renders a div too.
+  assert.deepStrictEqual(scanSource('<Card onClick={() => go()}>Open</Card>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Paper onClick={go}>x</Paper>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Card className="p-4">x</Card>\n', "a.tsx").map((f) => f.rule), []);
+
 test("clickable-div does not read data-role and data-tabindex as a role and a tab stop (issue #323)", () => {
   const linesFor = (src, file = "Row.tsx") =>
     scanSource(src, file)
