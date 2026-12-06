@@ -9306,6 +9306,29 @@ test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue
   ].join("\n"), "Hero.tsx"), [1, 2, 3, 4]);
 });
 
+test("sparkle-icon flags Blade UI Kit's Heroicons and Lucide sparkle components", () => {
+  const lines = (src) => scanSource(src, "toolbar.blade.php", { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-sparkles class="h-4 w-4" />',
+    '<x-heroicon-s-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkle class="h-4 w-4" />',
+  ].join("\n")), [1, 2, 3, 4]);
+
+  // Other Blade icons, and component names that only share the prefix, stay quiet.
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-star class="h-4 w-4" />',
+    '<x-lucide-zap class="h-4 w-4" />',
+    '<x-heroicon-o-sparkles-chart />',
+  ].join("\n")), []);
+});
+  // The Material Design Icons font and Font Awesome's wand sparkle are the same icon.
+  assert.deepStrictEqual(scanSource('<i class="mdi mdi-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-wand-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-star" />\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
+
 test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...).fill(...)) (issue #659)", () => {
   const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" })
     .filter((f) => f.rule === "icon-tile").map((f) => f.line);
