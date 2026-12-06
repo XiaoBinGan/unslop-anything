@@ -7700,6 +7700,28 @@ test("default-font reads the families in a Tailwind v3 fontFamily object (issue 
   assert.deepStrictEqual(linesFor(config('        mono: ["JetBrains Mono"],\n'), "tailwind.config.js"), []);
 });
 
+test("default-font reads Inter in a Chakra theme's fonts tokens", () => {
+  const linesFor = (src, file = "theme.ts") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-font").map((f) => f.line);
+  // Chakra UI names the families under fonts, the way Tailwind names them under fontFamily.
+  const theme = (tokens) => `import { extendTheme } from "@chakra-ui/react";
+
+export const theme = extendTheme({
+  fonts: {
+${tokens}  },
+});
+`;
+  // Both tokens name Inter, so the page still has one family: one finding, on the first token.
+  assert.deepStrictEqual(linesFor(theme("    heading: `'Inter', sans-serif`,\n    body: `'Inter', sans-serif`,\n")), [5]);
+  assert.deepStrictEqual(linesFor('export const theme = extendTheme({ fonts: { body: "\'Inter\', sans-serif" } });\n'), [1]);
+  // Inter Variable is Inter here too.
+  assert.deepStrictEqual(linesFor(theme("    body: `'Inter var', sans-serif`,\n")), [5]);
+  // A token with another family is a pairing, and a mono token alone is not the page's font.
+  assert.deepStrictEqual(linesFor(theme("    heading: `'Fraunces', serif`,\n    body: `'Inter', sans-serif`,\n")), []);
+  assert.deepStrictEqual(linesFor(theme("    mono: `'JetBrains Mono', monospace`,\n")), []);
+  // fontSizes and other near keys are not font tokens.
+  assert.deepStrictEqual(linesFor("export const theme = { fontSizes: { body: 'Inter' } };\n"), []);
+});
+
 test("default-font stays quiet on pairings, lookalikes and native code", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "default-font");
   // Inter next to a second family is a real pairing.
