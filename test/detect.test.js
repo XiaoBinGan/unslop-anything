@@ -1111,6 +1111,16 @@ test("vague-button leaves Submit in headings and plain text alone (issue #501)",
   assert.deepStrictEqual(rulesFor("<TouchableOpacity onPress={go}>\n  <Text>Tap here</Text>\n</TouchableOpacity>\n", "mobile"), ["vague-button"]);
 });
 
+test("vague-button flags a marketing call to action inside the app", () => {
+  const rulesFor = (src, file = "a.html", kind = "web") => scanSource(src, file, { kind }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<button>Get started</button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor("<button>Start now</button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor("<Pressable><Text>Get started</Text></Pressable>\n", "a.tsx", "mobile"), ["vague-button"]);
+  // Plain copy, and a button that names its action, stay quiet.
+  assert.deepStrictEqual(rulesFor("<h1>Get started</h1>\n"), []);
+  assert.deepStrictEqual(rulesFor("<button>Continue</button>\n"), []);
+});
+
 test("vague-button catches Swift, Compose and Flutter buttons", () => {
   assert.deepStrictEqual(scanSource('Button("Submit") { save() }', "a.swift").map((f) => f.rule), ["vague-button"]);
   assert.deepStrictEqual(scanSource('Button(onClick = {}) { Text("Submit") }', "a.kt").map((f) => f.rule), ["vague-button"]);
