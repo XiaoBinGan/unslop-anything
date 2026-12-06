@@ -9078,6 +9078,43 @@ test("invented-stat matches figures with a currency sign (issue #641)", () => {
   assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
 });
 
+test("invented-stat reads a statistic set on a label's text, like a UIKit stat tile", () => {
+  const lines = (src, file = "StatsViewController.swift", opts = { kind: "mobile" }) =>
+    scanSource(src, file, opts).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  // A UIKit screen has no Text("...") and no markup, so its stat tiles are label text.
+  const screen = [
+    "import UIKit",
+    "",
+    "final class StatsViewController: UIViewController {",
+    "    private let usersLabel = UILabel()",
+    "    private let uptimeLabel = UILabel()",
+    "",
+    "    override func viewDidLoad() {",
+    "        super.viewDidLoad()",
+    '        usersLabel.text = "12K"',
+    '        uptimeLabel.text = "99.9%"',
+    "    }",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(screen), [9, 10]);
+  // Optional chaining and a View-based Android label read the same way.
+  assert.deepStrictEqual(lines('usersLabel?.text = "12K"\n'), [1]);
+  assert.deepStrictEqual(lines('binding.statValue.text = "12k+"\n', "StatsFragment.kt"), [1]);
+  // Near misses stay quiet: no figure, a value from data, prose around the figure, and other text properties.
+  assert.deepStrictEqual(lines('titleLabel.text = "Users"\n'), []);
+  assert.deepStrictEqual(lines('countLabel.text = "\\(users.count) users"\n'), []);
+  assert.deepStrictEqual(lines('offerLabel.text = "50% off"\n'), []);
+  assert.deepStrictEqual(lines('statLabel.text = "98"\n'), []);
+  assert.deepStrictEqual(lines('statLabel.textColor = UIColor.red\n'), []);
+  assert.deepStrictEqual(lines('statLabel.textAlignment = .center\n'), []);
+  // A ratio in a tile is the same stat.
+  assert.deepStrictEqual(scanSource("<span>1 in 3</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), ["invented-stat"]);
+  assert.deepStrictEqual(scanSource("<span>3 of 5</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), ["invented-stat"]);
+  assert.deepStrictEqual(scanSource("<p>1 in 3 teams report</p>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+
+});
+
 test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue #637)", () => {
   const clickLines = (src, file = "menu.html") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);
