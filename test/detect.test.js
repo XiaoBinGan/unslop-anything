@@ -4057,6 +4057,32 @@ test("img-no-alt flags Naive UI's n-image and Ant Design Vue's a-image without a
   assert.deepStrictEqual(altLines('<el-image src="/hero.png" />\n'), [1]);
 });
 
+test("placeholder-label reads Formik's Field", () => {
+  const rulesFor = (src) => scanSource(src, "SignUp.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Field name="email" placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<FastField name="email" placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field name="email" placeholder="you@x.com" label="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<Field.Input name="email" placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field.Input name="email" placeholder="you@x.com" label="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<NumberInput placeholder="0" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<NumberInput placeholder="0" label="Age" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<PasswordInput placeholder="Password" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<PasswordInput placeholder="Password" label="Password" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<DateInput placeholder="Pick a date" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<TimeInput placeholder="10:00" label="Start" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<Input.TextArea placeholder="Bio" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Input.Search placeholder="Search" label="Search" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<TextareaAutosize placeholder="Bio" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<InputBase placeholder="Email" label="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<OutlinedInput placeholder="Email" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<FilledInput placeholder="Email" label="Email" />\n'), []);
+  // A FormControl with an InputLabel labels the field inside (MUI).
+  assert.deepStrictEqual(rulesFor('<FormControl><InputLabel>Email</InputLabel><OutlinedInput placeholder="you@x.com" /></FormControl>\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormControl><OutlinedInput placeholder="you@x.com" /></FormControl>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
+});
+
 test("placeholder-label reads a label carried by the form item", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Form.Item label="Email"><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), []);
