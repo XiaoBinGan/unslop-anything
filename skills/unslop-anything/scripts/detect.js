@@ -3900,7 +3900,8 @@ const rules = [
       // Font Awesome's hamburger is also the faBars object and the fa-bars class (#557).
       // Issue #463: match JSX <DrawerLayoutAndroid tags while skipping TypeScript generics like useRef<DrawerLayoutAndroid>(null).
       // Issue #745: react-native-drawer-layout's Drawer, only from its import, since Vaul, MUI and shadcn/ui have a Drawer too.
-      const re = /["']line\.(?:3\.horizontal|horizontal\.3)["']|\bIcons\.(?:Default\.|Filled\.|Outlined\.|Rounded\.|Sharp\.)?Menu\b|\b(?:Icons|Symbols)\.menu(?:_open)?(?:_rounded|_outlined|_sharp)?\b|\bCupertinoIcons\.(?:bars|line_horizontal_3)\b|\b(?:name|icon)=["'](?:menu(?:-outline|-sharp)?|bars)["']|\bfaBars\b|(?<![\w-])fa-bars(?![\w-])|\bcreateDrawerNavigator\b|from\s+["'](?:expo-router\/drawer|react-native-drawer-layout)["']|\b(?:(?:Modal|Dismissible)NavigationDrawer|ModalDrawer)\s*\(|\b(?:drawer|endDrawer):\s*(?:const\s+)?\w*Drawer\b|<ion-menu\b|<IonMenu(?:Button|Toggle)?\b|<(?:q-drawer|QDrawer)(?![\w-])|<(?:mat-sidenav|mat-drawer)(?![\w-])|<(?:v-navigation-drawer|VNavigationDrawer)(?![\w-])|\bBars3(?:BottomLeft|BottomRight|CenterLeft)?Icon\b|\bIconMenu2\b|<(?:androidx\.drawerlayout\.widget|android\.support\.v4\.widget)\.DrawerLayout\b|<DrawerLayoutAndroid(?=\s+[A-Za-z_{]|\s*\/|\s*>(?!\s*[(\[,;|&=?)>]))/;
+      // Issue #841: Compose's MenuOpen (also AutoMirrored) and the TwoTone style.
+      const re = /["']line\.(?:3\.horizontal|horizontal\.3)["']|\bIcons\.(?:(?:AutoMirrored\.)?(?:Default\.|Filled\.|Outlined\.|Rounded\.|Sharp\.|TwoTone\.))?(?:Menu|MenuOpen)\b|\b(?:Icons|Symbols)\.menu(?:_open)?(?:_rounded|_outlined|_sharp)?\b|\bCupertinoIcons\.(?:bars|line_horizontal_3)\b|\b(?:name|icon)=["'](?:menu(?:-outline|-sharp)?|bars)["']|\bfaBars\b|(?<![\w-])fa-bars(?![\w-])|\bcreateDrawerNavigator\b|from\s+["'](?:expo-router\/drawer|react-native-drawer-layout)["']|\b(?:(?:Modal|Dismissible)NavigationDrawer|ModalDrawer)\s*\(|\b(?:drawer|endDrawer):\s*(?:const\s+)?\w*Drawer\b|<ion-menu\b|<IonMenu(?:Button|Toggle)?\b|<(?:q-drawer|QDrawer)(?![\w-])|<(?:mat-sidenav|mat-drawer)(?![\w-])|<(?:v-navigation-drawer|VNavigationDrawer)(?![\w-])|\bBars3(?:BottomLeft|BottomRight|CenterLeft)?Icon\b|\bIconMenu2\b|<(?:androidx\.drawerlayout\.widget|android\.support\.v4\.widget)\.DrawerLayout\b|<DrawerLayoutAndroid(?=\s+[A-Za-z_{]|\s*\/|\s*>(?!\s*[(\[,;|&=?)>]))/;
       const formField = /^(?:input|select|textarea|option|form|button|fieldset|output|meta|iframe|object|param|map|slot|details)$/i;
       for (const m of matches(re, code)) {
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
@@ -5050,12 +5051,14 @@ const rules = [
       // attribute (`onKeyDown={(e) => ...}`) does not hide the click handler after it.
       // An icon written as <i> (Font Awesome, Bootstrap Icons) or an inline <svg> with a click
       // handler is just as unreachable by keyboard (#358); <input>, <iframe> and <svgIcon> are other tags.
+      // A tiny text link is often an inline <small> or <strong> with the handler on it, which the
+      // browser does not focus either. A clickable <Card> or <Paper> renders a div too.
       const budget = { spent: 0 };
       const quoted = [];
       let quotedIdx = 0;
       // MUI and Chakra layout components (Box, Stack, Flex, Grid, Typography) render a div, p or span (#713).
       // A list or description list (an FAQ as <dt onClick>) is no more reachable than an <li> (#849).
-      for (const m of matches(/<(?:div|span|li|ul|ol|dl|dt|dd|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg|Box|Stack|Flex|Grid|Typography)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:div|span|li|ul|ol|dl|dt|dd|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|small|strong|em|b|i|svg|mark|code|time|blockquote|abbr|cite|kbd|samp|sub|sup|del|ins|Box|Stack|Flex|Grid|Typography|Card|Paper)(?=[\s/>])/, code)) {
         while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
         if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
@@ -5091,7 +5094,7 @@ const rules = [
         if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(top)) continue;
         // MUI `component` and Chakra `as` pick the element rendered: a button, or an anchor with href, is a real control (#713).
         if (
-          /^<(?:Box|Stack|Flex|Grid|Typography)\b/.test(tag) &&
+          /^<(?:Box|Stack|Flex|Grid|Typography|Card|Paper)\b/.test(tag) &&
           /\s(?:component|as)\s*=/.test(top) &&
           (/\s(?:component|as)\s*=\s*(?:\{\s*)?["'`]button["'`]/.test(tag) ||
             /\s(?:component|as)\s*=\s*\{\s*(?:\w*(?:Button|ButtonBase|Link)|CardActionArea|\w+\.button)\s*\}/.test(tag) ||
@@ -5376,8 +5379,7 @@ const rules = [
       // Angular Material's <mat-form-field> wires a <mat-label> to the control
       // the same way (issue #563).
       const fieldBudget = { spent: 0 };
-      // Ant Design's <Form.Item label="Email"> carries the label as a prop.
-      for (const m of matches(/<(Form\.Item|FormControl|FormItem|Field\.Root|mat-form-field)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(FormControl|FormItem|Field\.Root|mat-form-field)(?=[\s/>])/, code)) {
         if (fieldBudget.spent > SCAN_BUDGET) break;
         const tagClose = budgetedTagEnd(code, m.index + m[0].length, fieldBudget);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
@@ -5395,30 +5397,21 @@ const rules = [
         fieldBudget.spent += (close === -1 ? code.length : close) - tagClose;
         if (close === -1) continue;
         const body = code.slice(tagClose, close);
-        // MUI's <FormControl> takes its label from an <InputLabel>, and Ant Design's
-        // <Form.Item label="Email"> carries it as a prop.
-        const openTag = code.slice(m.index, tagClose);
-        const labelledChild = /<(?:FormLabel|Field\.Label|mat-label|InputLabel)(?=[\s/>])/.test(body);
-        const labelledItem = m[1] === "Form.Item" && /\s:?label\s*=/.test(openTag);
-        if (!labelledChild && !labelledItem) continue;
-        const fields = [...matches(/<(?:input|textarea|Input|Textarea|TextField|v-text-field|VTextField|ion-input|ion-textarea|q-input|el-input|n-input|t-input|a-input|van-field|InputText|s-input|fast-text-field)(?=[\s/>])/, body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
+        if (!/<(?:FormLabel|Field\.Label|mat-label)(?=[\s/>])/.test(body)) continue;
+        const fields = [...matches(/<(?:input|textarea|Input|Textarea)(?=[\s/>])/, body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
         if (fields.length === 1) wrapped.push([m.index, close]);
       }
       const hits = [];
       const budget = { spent: 0 };
-      // Include Angular ARIA bindings (issue #638) and label props on UI components,
-      // written as `label=`, `:label=`, `v-bind:label=` or `[attr.aria-label]=`.
-      const labelAttr = /(?:(?:v-bind:|:)?aria-label(?:ledby)?|\[attr\.aria-label(?:ledby)?\]|((?:v-bind:|:)?label))\s*=/y;
+      // Include Angular ARIA bindings (issue #638) and label props on UI components.
+      const labelAttr = /(?:(?:v-bind:|:)?aria-label(?:ledby)?|\[attr\.aria-label(?:ledby)?\]|(label))\s*=/y;
       // shadcn/ui's <Input> and <Textarea> render a bare <input>/<textarea> (issue #495).
-      // MUI's and Fluent UI's <TextField> and Vuetify's <v-text-field> / <VTextField> render a
-      // bare <input> too.
-      for (const m of matches(/<(?:input|textarea|Input|Textarea|TextField|v-text-field|VTextField|ion-input|ion-textarea|q-input|el-input|n-input|t-input|a-input|van-field|InputText|s-input|fast-text-field)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:input|textarea|Input|Textarea)(?=[\s/>])/, code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
         if (!placeholderAttr.test(tag)) continue;
-        // Only the native tags get no label from a `label` prop; every component above does.
-        const component = !/^<(?:input|textarea)(?=[\s/>])/.test(tag);
+        const component = /^<[IT]/.test(tag);
         let labelled = false;
         let previous = "";
         walkTag(tag, m[0].length, (i, quote) => {

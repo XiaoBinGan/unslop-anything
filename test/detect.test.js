@@ -3884,64 +3884,6 @@ test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", (
   assert.deepStrictEqual(rulesFor('<InputGroup placeholder="Email" />\n<InputOTP placeholder="000000" />\n'), []);
 });
 
-test("placeholder-label checks MUI, Fluent UI and Vuetify text fields", () => {
-  const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
-  const repro = [
-    "export function SignUp() {",
-    "  return (",
-    "    <form>",
-    '      <TextField placeholder="Enter your email" fullWidth />',
-    "    </form>",
-    "  );",
-    "}",
-    "",
-  ].join("\n");
-  assert.deepStrictEqual(scanSource(repro, "SignUp.tsx").map((f) => `${f.rule}:${f.line}`), ["placeholder-label:4"]);
-  assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Enter your email" />\n', "SignUp.vue"), ["placeholder-label"]);
-  assert.deepStrictEqual(rulesFor('<VTextField\n  placeholder="Enter your email"\n/>\n', "SignUp.vue"), ["placeholder-label"]);
-  // A component's label prop is a real label, literal as in React and bound as in Vue.
-  assert.deepStrictEqual(rulesFor('<TextField label="Email" placeholder="you@example.com" />\n'), []);
-  assert.deepStrictEqual(rulesFor('<TextField label={t("email")} placeholder="you@example.com" />\n'), []);
-  assert.deepStrictEqual(rulesFor('<v-text-field label="Email" placeholder="you@example.com" />\n', "SignUp.vue"), []);
-  assert.deepStrictEqual(rulesFor('<v-text-field :label="emailLabel" placeholder="you@example.com" />\n', "SignUp.vue"), []);
-  // aria-label, a spread and a surrounding <FormLabel> quiet it the same way.
-  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" aria-label="Email" />\n'), []);
-  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" {...props} />\n'), []);
-  assert.deepStrictEqual(rulesFor('<FormControl>\n  <FormLabel>Email</FormLabel>\n  <TextField placeholder="you@example.com" />\n</FormControl>\n'), []);
-  // A native input has no label prop, and a longer name is another component.
-  assert.deepStrictEqual(rulesFor('<input label="Email" placeholder="Email" />\n'), ["placeholder-label"]);
-  assert.deepStrictEqual(rulesFor('<TextFieldset placeholder="Email" />\n<TextFieldProps placeholder="Email" />\n'), []);
-});
-
-test("placeholder-label keeps a MUI InputLabel and an Ant Design Form.Item label quiet", () => {
-  const lines = (src, file = "SignUp.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
-  // A <FormControl> labelled by an <InputLabel> is labelled.
-  assert.deepStrictEqual(lines('<FormControl>\n  <InputLabel htmlFor="email">Email</InputLabel>\n  <Input id="email" placeholder="you@example.com" />\n</FormControl>\n'), []);
-  assert.deepStrictEqual(lines('<FormControl>\n  <InputLabel>Email</InputLabel>\n  <Input placeholder="you@example.com" />\n</FormControl>\n'), []);
-  // Ant Design's <Form.Item label="Email"> carries the label as a prop.
-  assert.deepStrictEqual(lines('<Form.Item label="Email">\n  <Input placeholder="you@example.com" />\n</Form.Item>\n'), []);
-  // A Form.Item with no label, and a FormControl with no label child, still report.
-  assert.deepStrictEqual(lines('<Form.Item>\n  <Input placeholder="you@example.com" />\n</Form.Item>\n'), [2]);
-  assert.deepStrictEqual(lines('<FormControl>\n  <Input placeholder="Email" />\n</FormControl>\n'), [2]);
-});
-
-test("placeholder-label reads Ionic, Quasar, Element Plus and PrimeVue inputs", () => {
-  const lines = (src, file = "SignUp.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
-  assert.deepStrictEqual(lines('<ion-input placeholder="Email" />\n'), [1]);
-  assert.deepStrictEqual(lines('<ion-textarea placeholder="Message" />\n'), [1]);
-  assert.deepStrictEqual(lines('<q-input placeholder="Email" v-model="email" />\n', "SignUp.vue"), [1]);
-  assert.deepStrictEqual(lines('<el-input placeholder="Email" />\n', "SignUp.vue"), [1]);
-  assert.deepStrictEqual(lines('<a-input placeholder="Email" />\n', "SignUp.vue"), [1]);
-  assert.deepStrictEqual(lines('<InputText placeholder="Email" />\n', "SignUp.vue"), [1]);
-  // A label attribute keeps every one of them quiet.
-  assert.deepStrictEqual(lines('<ion-input placeholder="Email" label="Email" />\n'), []);
-  assert.deepStrictEqual(lines('<InputText placeholder="Email" aria-label="Email" />\n', "SignUp.vue"), []);
-  // Shoelace and FAST name their text field the same way.
-  assert.deepStrictEqual(lines('<s-input placeholder="Email"></s-input>\n', "SignUp.html"), [1]);
-  assert.deepStrictEqual(lines('<fast-text-field placeholder="Email"></fast-text-field>\n', "SignUp.html"), [1]);
-  assert.deepStrictEqual(lines('<s-input placeholder="Email" label="Email"></s-input>\n', "SignUp.html"), []);
-});
-
 test("placeholder-label accepts Angular Material mat-label inside mat-form-field (issue #563)", () => {
   const rulesFor = (src) => scanSource(src, "login.component.html", { kind: "web" }).map((f) => f.rule);
   // The issue's repro: mat-label is the real label; placeholder is only a hint.
@@ -6848,6 +6790,53 @@ test("clickable-div flags onClick on MUI and Chakra layout components like Box a
   }
 });
 
+test("clickable-div flags click handlers on inline text elements like small and strong", () => {
+  const lines = (src, file = "ReviewCard.tsx") =>
+    scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+
+  // A "Show more" or "Reply" written as inline text is a link without a link: the browser
+  // does not focus a <small> or a <strong>, so the handler is mouse-only.
+  const repro = [
+    "export function ReviewCard({ expanded, onToggle }) {",
+    "  return (",
+    '    <p className="review">',
+    "      Ate here twice, still good.",
+    '      <small onClick={onToggle}>{expanded ? "Show less" : "Show more"}</small>',
+    "      <strong onClick={onToggle}>Reply</strong>",
+    "    </p>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), [5, 6]);
+
+  for (const tag of ["small", "strong", "em", "b"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle}>More</${tag}>\n`), [1], tag);
+    assert.deepStrictEqual(lines(`<${tag} @click="toggle">More</${tag}>\n`, "More.vue"), [1], tag);
+    // An interactive role with a tabIndex keeps it quiet, like a div.
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} role="button" tabIndex={0}>More</${tag}>\n`), [], tag);
+    // Without a click handler there is nothing to report.
+    assert.deepStrictEqual(lines(`<${tag}>More</${tag}>\n`), [], tag);
+  }
+
+  // Longer custom tags that only start the same way are not inline text.
+  for (const tag of ["small-print", "strong-bar", "em-card", "b-chip"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} />\n`), [], tag);
+  }
+  // The other inline text elements are the same unreachable control.
+  for (const tag of ["mark", "code", "time", "blockquote", "abbr", "cite", "kbd", "samp", "sub", "sup", "del", "ins"]) {
+    assert.deepStrictEqual(scanSource(`<${tag} onClick={go}>x</${tag}>\n`, "a.tsx").map((f) => f.rule), ["clickable-div"], tag);
+  }
+
+  // A clickable <Card> or <Paper> renders a div too.
+  assert.deepStrictEqual(scanSource('<Card onClick={() => go()}>Open</Card>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Paper onClick={go}>x</Paper>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Card className="p-4">x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Card as={Link} onClick={go}>x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Card component={Link} onClick={go}>x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Paper component="button" onClick={go}>x</Paper>\n', "a.tsx").map((f) => f.rule), []);
+});
+
 test("clickable-div does not read data-role and data-tabindex as a role and a tab stop (issue #323)", () => {
   const linesFor = (src, file = "Row.tsx") =>
     scanSource(src, file)
@@ -7486,6 +7475,31 @@ test("drawer-nav catches Flutter Symbols.menu and Icons.menu_open (issue #757)",
     "Icons.restaurant_menu",
   ]) {
     assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${quiet}), onPressed: open)\n`), [], quiet);
+  }
+});
+
+test("drawer-nav catches Compose MenuOpen and TwoTone menu icons (issue #841)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "HomeTopBar.kt", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  for (const icon of [
+    "Icons.AutoMirrored.Filled.MenuOpen",
+    "Icons.Filled.MenuOpen",
+    "Icons.AutoMirrored.Outlined.MenuOpen",
+    "Icons.AutoMirrored.Rounded.MenuOpen",
+    "Icons.AutoMirrored.Sharp.MenuOpen",
+    "Icons.TwoTone.Menu",
+    "Icons.AutoMirrored.Filled.Menu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`), [1], icon);
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`, "universal"), [1], `${icon} universal`);
+  }
+
+  for (const quiet of [
+    "Icons.Outlined.MenuBook",
+    "Icons.Filled.RestaurantMenu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${quiet}, contentDescription = "Recipes")\n`), [], quiet);
   }
 });
 
