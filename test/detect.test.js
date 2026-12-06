@@ -79,6 +79,20 @@ test("every rule has a fixture that triggers it", () => {
   for (const rule of rules) assert.ok(all.has(rule.id), `no fixture for ${rule.id}`);
 });
 
+test("breadcrumbs-in-app flags a breadcrumb component in a phone app, not a declaration", () => {
+  const rulesFor = (src, file, kind = "mobile") => scanSource(src, file, { kind }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<Breadcrumbs items={items} />\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor("<Breadcrumb items={items} />\n", "a.tsx"), ["breadcrumbs-in-app"]);
+  assert.deepStrictEqual(rulesFor('Breadcrumbs { Text("Home") }\n', "a.kt"), ["breadcrumbs-in-app"]);
+  // A declaration is not a component, and a website keeps its trail.
+  assert.deepStrictEqual(rulesFor("interface Breadcrumb { label: string }\n", "a.tsx"), []);
+  assert.deepStrictEqual(rulesFor("function Breadcrumbs(items) {}\n", "a.tsx"), []);
+  assert.deepStrictEqual(rulesFor("data class Breadcrumb(val label: String)\n", "a.kt"), []);
+  assert.deepStrictEqual(rulesFor("struct Breadcrumb { let label: String }\n", "a.swift"), []);
+  assert.deepStrictEqual(rulesFor("<Breadcrumbs items={items} />\n", "a.tsx", "web"), []);
+  assert.deepStrictEqual(rulesFor("const breadcrumb = [];\n", "a.tsx"), []);
+});
+
 test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => {
   const flagged = [
     "VStack { }.ignoresSafeArea(.all)",

@@ -4015,6 +4015,26 @@ const rules = [
     },
   },
   {
+    // A breadcrumb trail is a website pattern: a phone screen shows the page title
+    // and a back button, not the path to it (tells.md, "Website in a phone").
+    id: "breadcrumbs-in-app",
+    family: "native-fit",
+    severity: "minor",
+    stacks: ["js", "kotlin", "swift", "dart"],
+    platforms: ["mobile", "universal"],
+    message: "Breadcrumbs in a phone app.",
+    fix: "Show the page title and a plain back button. A trail of links belongs to a website.",
+    find({ code }) {
+      // Only a component usage: a JSX tag or a Compose/Flutter call, not a declaration like
+      // `interface Breadcrumb {`, `function Breadcrumbs(`, `data class Breadcrumb(` or
+      // `struct Breadcrumb {`.
+      const decl = /\b(?:interface|class|struct|type|enum|function|fun|data\s+class|const|let|var|val|object|protocol)\s+$/;
+      return [...matches(/<Breadcrumbs?\b|\bBreadcrumbs?\s*[({]/, code)]
+        .filter((m) => !decl.test(code.slice(Math.max(0, m.index - 80), m.index)))
+        .map((m) => m.index);
+    },
+  },
+  {
     id: "hover-only",
     family: "native-fit",
     severity: "minor",

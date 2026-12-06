@@ -325,6 +325,7 @@ test("the detector runs as a script and its exit code is the scan result", () =>
 });
 
 const GOLDEN = {
+  "Breadcrumbs.tsx": ["breadcrumbs-in-app:3"],
   "Dashboard.swift": ["gradient-text:9", "fixed-text-size:13", "back-gesture:21", "drawer-nav:22", "tracked-caps-label:8", "vague-button:16", "safe-area-off:23", "safe-area-off:24", "safe-area-off:25", "unvirtualized-list:6", "slop-gradient:9", "slop-gradient:19", "status-dot:12", "glow-shadow:20", "glass-everywhere:26"],
   "HomeScreen.tsx": ["drawer-nav:4", "template-theme:13", "gradient-text:16", "fixed-text-size:25", "back-gesture:37", "buzzword-copy:11", "invented-stat:19", "invented-stat:20", "emoji-icon:25", "keyboard-cover:26", "vague-button:31", "hover-only:32", "unvirtualized-list:8", "slop-gradient:9", "nested-cards:17", "oops-error:30", "welcome-back:10", "sparkle-icon:11", "status-dot:23", "status-dot:24", "glow-shadow:32"],
   "MainScreen.kt": ["template-theme:3", "gradient-text:14", "drawer-nav:17", "back-gesture:22", "vague-button:16", "unvirtualized-list:7", "nested-cards:9", "slop-gradient:14", "status-dot:13", "glow-shadow:15"],
