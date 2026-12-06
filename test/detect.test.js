@@ -5344,6 +5344,68 @@ Widget quiet2() => Text('FAQ');`,
   );
 });
 
+test("tracked-caps-label reads the uppercase call on a resource-backed text argument (issue #722)", () => {
+  const lines = (src, file) =>
+    scanSource(src, file).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
+
+  // Compose and Flutter keep the label in a string resource, so the text
+  // argument is a call and only the trailing .uppercase() shows the tracking.
+  assert.deepStrictEqual(
+    lines(
+      `Text(
+    text = stringResource(R.string.features_eyebrow).uppercase(),
+    letterSpacing = 2.sp,
+)
+`,
+      "Features.kt",
+    ),
+    [3],
+  );
+  assert.deepStrictEqual(
+    lines(
+      `Text(text = stringResource(R.string.features_eyebrow).uppercase(Locale.ROOT), letterSpacing = 2.sp)
+`,
+      "Features.kt",
+    ),
+    [1],
+  );
+  assert.deepStrictEqual(
+    lines(
+      `Text(
+  l10n.featuresEyebrow.toUpperCase(),
+  style: const TextStyle(letterSpacing: 2, fontSize: 12),
+)
+`,
+      "features.dart",
+    ),
+    [3],
+  );
+
+  // Near misses stay quiet: no uppercase call, or spacing under the threshold.
+  assert.deepStrictEqual(
+    lines(
+      `Text(
+    text = stringResource(R.string.title),
+    letterSpacing = 2.sp,
+)
+`,
+      "Quiet.kt",
+    ),
+    [],
+  );
+  assert.deepStrictEqual(
+    lines(
+      `Text(
+    text = stringResource(R.string.title).uppercase(),
+    letterSpacing = 0.5.sp,
+)
+`,
+      "Quiet.kt",
+    ),
+    [],
+  );
+});
+
 test("tracked-caps-label catches SwiftUI caps and .uppercased() labels with tracking (issue #551)", () => {
   const findings = (src) => scanSource(src, "Header.swift")
     .filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);

@@ -3939,8 +3939,15 @@ const rules = [
         const window = code.slice(open, m.index + 400);
         const close = closeIndex(window, 4);
         if (close !== -1 && close < m.index - open) return false;
-        const lit = /^Text\(\s*(?:text\s*=\s*)?(["'])([^"'\n]*)\1\s*(\.(?:toUpperCase|uppercase)\s*\()?/.exec(window.slice(0, close === -1 ? undefined : close));
-        return !!lit && (!!lit[3] || (!/[a-z]/.test(lit[2]) && (lit[2].match(/[A-Z]/g) || []).length >= 3));
+        const body = window.slice(0, close === -1 ? undefined : close);
+        const lit = /^Text\(\s*(?:text\s*=\s*)?(["'])([^"'\n]*)\1\s*(\.(?:toUpperCase|uppercase)\s*\()?/.exec(body);
+        if (lit && (!!lit[3] || (!/[a-z]/.test(lit[2]) && (lit[2].match(/[A-Z]/g) || []).length >= 3))) return true;
+        // The text can also be any expression, as long as the call uppercases the
+        // result: text = stringResource(R.string.eyebrow).uppercase() in Compose,
+        // l10n.eyebrow.toUpperCase() in Flutter (#722).
+        const argsTo = body.endsWith(")") ? body.length - 1 : body.length;
+        const textArg = (namedCallArgument(body, 5, argsTo, /\s*text\s*=\s*/y) || namedCallArgument(body, 5, argsTo, null)).trim();
+        return /\.(?:toUpperCase|uppercase)\s*\(\s*(?:Locale\.[A-Za-z_.]+)?\s*\)$/.test(textArg);
       };
       if (stack === "dart") {
         for (const m of matches(/\bletterSpacing:\s*(\d+(?:\.\d+)?)/, code)) {
