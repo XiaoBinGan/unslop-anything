@@ -2370,7 +2370,14 @@ function ownScrollViewMaps(code, from, budget) {
         ownFrom = m.index + m[0].length;
       } else if (depth === 1) {
         budget.spent += m.index - from;
-        return mapped || mapsToList(code.slice(ownFrom, m.index), true);
+        const body = code.slice(ownFrom, m.index);
+        // A FlatList inside a plain ScrollView loses its virtualization: React Native lays
+        // out every row at once (the "VirtualizedLists should never be nested" warning).
+        const nested = [...matches(/<(?:FlatList|VirtualizedList|SectionList|FlashList)\b/g, body)].some((list) => {
+          const end = budgetedTagEnd(body, list.index + list[0].length, budget);
+          return end !== -1 && !/\bhorizontal\b/.test(body.slice(list.index, end));
+        });
+        return mapped || nested || mapsToList(body, true);
       }
       depth--;
       continue;
