@@ -243,7 +243,7 @@ test("Swift and Kotlin names that only contain test or preview are scanned", () 
 });
 
 test("real test and preview files are still skipped", () => {
-  const names = ["HomeTests.swift", "Tests.swift", "HomeTest.swift", "Home_Previews.swift", "HomePreviews.swift", "HomeTests.kt", "a.test.tsx", "a.stories.tsx", "home_test.dart"];
+  const names = ["HomeTests.swift", "Tests.swift", "HomeTest.swift", "Home_Previews.swift", "HomePreviews.swift", "HomeTests.kt", "a.test.tsx", "a.stories.tsx", "home_test.dart", "a.cy.tsx", "a.cy.js"];
   const files = Object.fromEntries(names.map((n) => [n, SWIFT]));
   files["Home.swift"] = SWIFT;
   withTree(files, (root) => {
@@ -253,8 +253,8 @@ test("real test and preview files are still skipped", () => {
 });
 
 test("bare Story, Preview and Mock files are scanned, dotted test files still skipped (issue #453)", () => {
-  const scanned = ["Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx"];
-  const skipped = ["a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift"];
+  const scanned = ["Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx", "Privacy.tsx", "Policy.tsx"];
+  const skipped = ["a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift", "a.cy.tsx"];
   const files = Object.fromEntries([...scanned, ...skipped].map((n) => [n, DIV + "\n"]));
   withTree(files, (root) => {
     const result = scannedNames(root);
