@@ -5477,11 +5477,14 @@ const rules = [
       // MUI's <CardMedia component="img"> renders a plain <img> too (#714).
       // <input type="image"> is an image submit button and needs alt the same way (#784).
       const budget = { spent: 0 };
-      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia|input)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|s-img|SImg|fast-image|amp-img|AmpImg|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia|input)(?=[\s/>])/, code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
-        if ((tag.startsWith("<Image") || tag.startsWith("<Picture")) && !/\ssrc\s*=/.test(tag)) continue;
+        // React Native takes the picture in source= and its label in accessibilityLabel.
+        const rnFile = /\breact-native\b|\bStyleSheet\.create\b/.test(code);
+        const rnSource = stack !== "web" && rnFile && /\ssource\s*=/.test(tag);
+        if ((tag.startsWith("<Image") || tag.startsWith("<Picture")) && !/\ssrc\s*=/.test(tag) && !rnSource) continue;
         if (tag.startsWith("<Avatar.Image") && /\ssource\s*=/.test(tag) && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<CardMedia") && !/\scomponent\s*=\s*(?:"img"|'img'|\{\s*["'`]img["'`]\s*\})/.test(tag)) continue;
         if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|image(?![\w-]))/i.test(tag)) continue;
@@ -5494,14 +5497,17 @@ const rules = [
           if (expression === "alt" && !before.endsWith("=")) hasAltShorthand = true;
           if (expression.startsWith("...")) hasSpread = true;
         });
-        const hasAlt = /[\s:\[.]alt\]?\s*=/.test(stripped)
+        // alt={undefined}, alt={null} and an alt of only whitespace render as no alt at all.
+        const altUndefined = /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}/.test(tag) || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
+        const hasAlt = (!altUndefined && /[\s:\[.]alt\]?\s*=/.test(stripped))
           || hasAltShorthand
           || hasSpread
           || (stack === "web" && /\bv-bind\s*=\s*(?:"[^"]*\{\s*[^"]*\balt\s*(?::|[,}])[^"]*"|'[^']*\{\s*[^']*\balt\s*(?::|[,}])[^']*')/.test(tag))
           // A Vue v-bind of anything but an object literal (`imageAttrs`, `$attrs`, `props.image`) is a spread
           // that may carry alt, like JSX `{...imageAttrs}` (#830).
           || (stack === "web" && /(?<![\w:-])v-bind\s*=\s*(?:"\s*[^\s"{][^"]*"|'\s*[^\s'{][^']*')/.test(tag))
-          || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped));
+          || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped))
+          || (rnSource && /\saccessibilityLabel\s*=/.test(tag));
         // role="presentation" or role="none" is explicitly decorative (axe
         // image-alt agrees). Leading whitespace keeps data-role and a role=
         // buried inside another attribute value from counting; the value must
@@ -5513,7 +5519,10 @@ const rules = [
           /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
-        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
+        // An image hidden from assistive tech on purpose is not missing alt.
+        const hiddenFromAT =
+          /\baccessible\s*=\s*\{\s*false\s*\}|\bimportantForAccessibility\s*=\s*["']no["']|\baccessibilityElementsHidden\b|\baccessibilityHidden\s*\(\s*true\s*\)/.test(tag);
+        if (!hasAlt && !decorative && !hiddenFromAT && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
       }
       return hits;
     },
