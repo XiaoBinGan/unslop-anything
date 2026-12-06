@@ -2946,6 +2946,25 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus-visible:ring-2" />\n'), []);
 });
 
+test("focus-removed flags an outline drawn with a transparent color", () => {
+  const lines = (src, file = "a.css") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+
+  // A transparent outline is drawn but invisible, so the focus ring is gone:
+  // the shorthand, the longhand, the JS style key, in a stylesheet or a tag.
+  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; }\n"), [1]);
+  assert.deepStrictEqual(lines(".btn:focus { outline-color: transparent; }\n"), [1]);
+  assert.deepStrictEqual(lines(".btn:focus {\n  outline: 2px solid transparent;\n  outline-offset: 2px;\n}\n"), [2]);
+  assert.deepStrictEqual(lines('<input style={{ outlineColor: "transparent" }} />\n', "a.tsx"), [1]);
+  // Quiet: a visible outline or ring in the same rule, or a :focus-visible rule
+  // for the element. One rule hides the ring once, not once per declaration.
+  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; outline-color: #2563eb; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; outline: 2px solid #2563eb; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; box-shadow: 0 0 0 3px #2563eb; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus { outline: 2px solid transparent; }\n.btn:focus-visible { outline: 2px solid #2563eb; }\n"), []);
+  assert.deepStrictEqual(lines(".a { outline: none; outline: 2px solid transparent; }\n"), [1]);
+});
+
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
   const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<input className="rounded border px-3 focus:outline-hidden" />\n'), ["focus-removed"]);
@@ -2976,6 +2995,24 @@ test("focus-removed treats Tailwind's outline-0 like outline-none (issue #283)",
   assert.deepStrictEqual(rulesFor('<input className="outline-offset-0" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input className="outline outline-offset-2" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-2 focus:outline-offset-0" />\n'), []);
+});
+
+test("focus-removed reads a Tailwind @apply line like a class string (issue #706)", () => {
+  const lines = (src, file = "app.css") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  // Issue #706 repro:
+  assert.deepStrictEqual(lines(".btn {\n  @apply rounded-md px-4 py-2 focus:outline-none;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".btn {\n  @apply rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500;\n}\n"), []);
+  // A removal is still a removal when the same line also carries ring-0.
+  assert.deepStrictEqual(lines(".card {\n  @apply focus:outline-none focus:ring-0;\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".card {\n  @apply outline-none;\n}\n", "theme.scss"), [2]);
+  assert.deepStrictEqual(lines(".card {\n  @apply focus-visible:outline-hidden;\n}\n", "theme.pcss"), [2]);
+  assert.deepStrictEqual(lines(".card {\n  @apply outline-none focus-visible:ring-2 focus-visible:ring-offset-2;\n}\n"), []);
+  // Near misses: widths and offsets do not remove the ring, and a line without an outline class is not read.
+  assert.deepStrictEqual(lines(".btn {\n  @apply outline outline-2 outline-offset-2;\n}\n"), []);
+  assert.deepStrictEqual(lines(".btn {\n  @apply rounded-md px-4;\n}\n"), []);
+  // A <style> block in a Vue file is read the same way.
+  const vue = '<template><button class="btn">Save</button></template>\n<style>\n.btn {\n  @apply focus:outline-none;\n}\n</style>\n';
+  assert.deepStrictEqual(lines(vue, "Button.vue"), [4]);
 });
 
 test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not replacements (issue #398)", () => {
