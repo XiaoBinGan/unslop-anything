@@ -4412,6 +4412,15 @@ test("the installer rejects an unknown flag before it copies anything", () => {
   }
 });
 
+test("glow-shadow reads a colored box shadow whose alpha is a shadow-named variable (issue #977)", () => {
+  const rulesFor = (src) => scanSource(src, "Card.dart", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.purple.withOpacity(shadowOpacity), blurRadius: 24, spreadRadius: 2)]))\n"), ["glow-shadow"]);
+  assert.deepStrictEqual(rulesFor("DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.purple.withOpacity(0.6), blurRadius: 24)]))\n"), ["glow-shadow"]);
+  // The neutral-name rule still holds for the colour itself.
+  assert.deepStrictEqual(rulesFor("DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: Theme.of(context).shadowColor, blurRadius: 24)]))\n"), []);
+  assert.deepStrictEqual(rulesFor("DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withOpacity(shadowOpacity), blurRadius: 24)]))\n"), []);
+});
+
 test("glow-shadow catches Tailwind colored and arbitrary shadows while ignoring neutral shadows", () => {
   const flagged = [
     '<div className="shadow-2xl shadow-purple-500/50">x</div>',
