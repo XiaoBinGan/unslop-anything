@@ -4197,6 +4197,34 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   assert.deepStrictEqual(rulesFor('<div className="hover:scale-105">x</div>\n'), ["hover-scale"]);
 });
 
+test("hover-scale reads Tailwind axis scales like hover:scale-x-105", () => {
+  const lines = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "hover-scale").map((f) => f.line);
+  // scale-x- and scale-y- set one axis of the same factor, so the card still grows on hover.
+  const repro = [
+    "export function Card() {",
+    "  return (",
+    '    <div className="transition hover:scale-x-105">',
+    "      Plan",
+    "    </div>",
+    "  );",
+    "}",
+    "",
+    'export const Tile = () => <div className="group-hover:scale-y-[1.05]">Tile</div>;',
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), [3, 9]);
+  // The same thresholds the plain scale- forms read, on both axes.
+  for (const cls of ["hover:scale-x-105", "hover:scale-y-102", "group-hover:scale-x-110", "group-hover/card:scale-y-150", "hover:scale-x-[1.05]", "hover:scale-y-[1.2]"]) {
+    assert.deepStrictEqual(lines(`<div className="${cls}">x</div>\n`), [1], cls);
+  }
+  // Neutral, below the threshold, shrinking, and names that are not an axis stay quiet.
+  for (const cls of ["hover:scale-x-100", "hover:scale-y-101", "hover:scale-x-95", "hover:scale-x-[1.01]", "hover:scale-z-105"]) {
+    assert.deepStrictEqual(lines(`<div className="${cls}">x</div>\n`), [], cls);
+  }
+  // The plain scale- and translate- forms are unchanged.
+  assert.deepStrictEqual(lines('<div className="hover:scale-105">x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="hover:-translate-y-px">x</div>\n'), [1]);
+});
+
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
   const lines = (src) => scanSource(src, "Feature.tsx").filter((f) => f.rule === "hover-scale").map((f) => f.line);
   const repro = [
