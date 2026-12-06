@@ -4591,11 +4591,48 @@ const rules = [
     id: "decorative-blob",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["js", "web", "css"],
+    stacks: ["js", "web", "css", "swift", "kotlin", "dart"],
     message: "Blurred colored blob behind a hero, the old default decoration.",
     fix: "Remove the blob. If the page needs depth, use a real image or a plain gradient that says something about the product.",
     find({ code, stack }) {
       const hits = [];
+      // The same decoration on a native screen: a colored circle behind content, blurred hard.
+      if (stack === "swift") {
+        // Circle().fill(.indigo.opacity(0.4)).blur(radius: 60) (#982).
+        for (const m of matches(/\b(?:Circle|Ellipse)\s*\(\s*\)/g, code)) {
+          const around = code.slice(m.index, m.index + 300);
+          if (!/\.fill\s*\(/.test(around)) continue;
+          const fill = around.slice(around.indexOf(".fill"), around.indexOf(".fill") + 120);
+          const tinted = isSaturated(fill) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
+          if (!tinted) continue;
+          const blur = /\.blur\s*\(\s*radius:\s*(\d+(?:\.\d+)?)/.exec(around);
+          if (blur && +blur[1] >= 20) hits.push(m.index);
+        }
+      }
+      if (stack === "kotlin") {
+        // Box(Modifier.size(240.dp).blur(80.dp).background(Indigo, CircleShape)) (#983).
+        for (const m of matches(/\bBox\s*\(/g, code)) {
+          const around = code.slice(m.index, m.index + 300);
+          const blur = /\.blur\s*\(\s*(\d+(?:\.\d+)?)\.dp/.exec(around);
+          if (!blur || +blur[1] < 20) continue;
+          if (!/\b(?:CircleShape|RoundedCornerShape\(\s*(?:\d{3,}|\.5f)\s*\))/.test(around)) continue;
+          if (!/\.background\s*\(/.test(around)) continue;
+          const bg = around.slice(around.indexOf(".background"));
+          if (!isSaturated(bg.slice(0, 120)) && !/Color\.(?:Indigo|Purple|Violet|Pink|Blue|Fuchsia)/.test(bg)) continue;
+          hits.push(m.index);
+        }
+      }
+      if (stack === "dart") {
+        // ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60), child: circle) (#984).
+        for (const m of matches(/\bImageFiltered\s*\(/g, code)) {
+          const around = code.slice(m.index, m.index + 400);
+          const blur = /ImageFilter\.blur\s*\([^)]*sigmaX:\s*(\d+(?:\.\d+)?)/.exec(around);
+          if (!blur || +blur[1] < 10) continue;
+          if (!/BoxShape\.circle/.test(around)) continue;
+          if (!/Colors\.|Color\(0x/.test(around)) continue;
+          hits.push(m.index);
+        }
+      }
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
         const c = m[0];
         if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
