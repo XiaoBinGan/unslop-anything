@@ -4062,6 +4062,16 @@ const rules = [
           return w >= 28 && w <= 56 && h >= 28 && h <= 56;
         };
         let spent = 0;
+        // A tile can also be drawn as a ZStack: the tinted rounded square is a sibling
+        // shape behind the icon, so its frame and fill sit outside the Image's chain.
+        const stacks = [];
+        for (const s of matches(/\bZStack\s*(?:\([^)]*\))?\s*\{/, code)) {
+          const open = s.index + s[0].length - 1;
+          const close = closeIndex(code.slice(open, open + 2000), 0);
+          spent += close === -1 ? 2000 : close;
+          if (close !== -1) stacks.push([open, open + close]);
+          if (spent > SCAN_BUDGET) break;
+        }
         // Walk balanced modifiers so multi-line and trailing-closure .background(...) stay in scope (issue #659).
         for (const m of matches(/\bImage\s*\(\s*systemName:/, code)) {
           if (spent > SCAN_BUDGET) break;
@@ -4091,7 +4101,6 @@ const rules = [
             else if (mod[1] === "background" && arg) bgs.push(arg);
             pos = end;
           }
-          if (!hasFrame || !bgs.length) continue;
           const isTileBg = (bg) => {
             for (const rr of matches(/\bRoundedRectangle\s*\(/, bg)) {
               const rrEnd = closeIndex(bg, rr.index + rr[0].length - 1);
@@ -4102,15 +4111,45 @@ const rules = [
             }
             return isFaint(bg) && (hasShape || /\bin:\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)/.test(bg));
           };
-          if (bgs.some(isTileBg)) hits.push(m.index);
+          if (hasFrame && bgs.some(isTileBg)) hits.push(m.index);
+          else {
+            // The body holds the shape and the chain after the stack holds the frame:
+            // ZStack { RoundedRectangle(...).fill(...).frame(...); Image }.
+            const stack = stacks.filter(([open, end]) => open < m.index && m.index < end).pop();
+            if (!stack) continue;
+            // Only modifiers that start a line belong to this stack, not a later sibling.
+            const tail = /^(?:[ \t]*\.|\r?\n[ \t]*\.)[^\n]*(?:\r?\n[ \t]*\.[^\n]*){0,7}/.exec(code.slice(stack[1]))?.[0] ?? "";
+            const around = [code.slice(stack[0] + 1, stack[1] - 1), tail];
+            const framed = around.some((s) => [...matches(/\.frame\s*(\([^()]*\))/, s)].some((f) => hasTileFrame(f[1])));
+            if (framed && around.some(isTileBg)) hits.push(m.index);
+          }
         }
         return hits;
+      }
+      // MUI's sx object: sx={{ bgcolor: "indigo.50", borderRadius: 2, p: 1.5 }} around an
+      // icon is the same tinted tile, written as a style object.
+      for (const m of matches(/\bsx=\{\{([^}]{0,300})\}\}/g, code)) {
+        const c = m[1];
+        if (!/\bbgcolor:\s*["'][a-z]+\.(?:50|100|200)["']/.test(c)) continue;
+        if (!/\bborderRadius:\s*\d+(?:\.\d+)?/.test(c)) continue;
+        const close = code.indexOf(">", m.index);
+        if (close !== -1 && /<[A-Z]\w*(?:Icon)?\b/.test(code.slice(close, close + 200))) hits.push(m.index);
       }
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
         const c = m[0];
         if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
-        if (!/\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c)) continue;
-        if (!/\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c)) continue;
+        // The scale names the tint and the size, so the same square written with
+        // arbitrary values is the same tile: size-[40px] is what size-10 draws,
+        // and bg-[#6366f1]/10 is the faint wash the /5../20 stops describe.
+        const tinted =
+          /\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c) ||
+          /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(c);
+        if (!tinted) continue;
+        // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
+        const sized =
+          /\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c) ||
+          /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
+        if (!sized) continue;
         if (!/\b(?:items-center|place-items-center|justify-center)\b/.test(c)) continue;
         hits.push(m.index);
       }
