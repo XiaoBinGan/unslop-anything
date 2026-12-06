@@ -450,6 +450,24 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error reads the non-English dead ends", () => {
+  const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
+  for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), ["oops-error"], line);
+  }
+  // A sentence that also says what to do is not a dead end.
+  assert.deepStrictEqual(rulesFor("<p>Algo salió mal. Revisa tu conexión.</p>\n"), []);
+  // Chinese and Japanese spell the same dead end without a word boundary at all.
+  assert.deepStrictEqual(rulesFor("<p>出错了</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>エラーが発生しました</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>出错了，请重试</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Quelque chose s'est mal passé.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>自动备份，永不出错</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<label>发生错误时通知我</label>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Etwas ist schiefgelaufen. Bitte lade die Seite neu.</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>エラーが発生しました。接続を確認してください</p>\n"), []);
+});
+
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
@@ -2874,6 +2892,26 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines('<input type="text" name="q">\n'), []);
   assert.deepStrictEqual(lines('<input name="q">\n'), []);
   assert.deepStrictEqual(lines('<input data-type="image" type="text">\n'), []);
+});
+
+test("img-no-alt reads a React Native Image and keeps a hidden image quiet", () => {
+  const rn = 'import { Image, Avatar } from "react-native";\n';
+  const lines = (src, file = "a.tsx", kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  assert.deepStrictEqual(lines(rn + '<Image source={require("./a.png")} style={{ width: 40, height: 40 }} />\n'), [2]);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: user.avatar }} />\n'), [2]);
+  // The label React Native reads is accessibilityLabel.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityLabel="Avatar" />\n'), []);
+  // An image hidden from assistive tech on purpose is not missing alt.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessible={false} />\n'), []);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} importantForAccessibility="no" />\n'), []);
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityElementsHidden />\n'), []);
+  // alt={undefined} is no alt, and alt="" stays decoration.
+  assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} alt={undefined} />\n'), [2]);
+  assert.deepStrictEqual(lines('<img src={a} alt={undefined} />\n', "a.tsx", "web"), [1]);
+  assert.deepStrictEqual(lines('<img src={a} alt="" />\n', "a.tsx", "web"), []);
+  assert.deepStrictEqual(lines('<img src={a} accessible={false} />\n', "a.tsx", "web"), [1]);
+  // AMP renders an <img> too.
+  assert.deepStrictEqual(lines('<amp-img src="/a.png" width="600" height="400"></amp-img>\n', "a.html", "web"), [1]);
 });
 
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
@@ -7094,6 +7132,19 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   }
 });
 
+test("template-theme reads the Vite starter headline", () => {
+  const rulesFor = (src, file = "src/App.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule).filter((r) => r === "template-theme");
+  assert.deepStrictEqual(rulesFor("<h1>Vite + React</h1>\n"), ["template-theme"]);
+  // A page that names the stack in a sentence is not the starter screen.
+  assert.deepStrictEqual(rulesFor("<p>Built with Vite + React</p>\n"), []);
+  assert.deepStrictEqual(rulesFor(":root { --accent: #646cff; }\n", "a.css"), ["template-theme"]);
+  // The Vue CLI welcome component and the Angular 17+ starter palette.
+  assert.deepStrictEqual(rulesFor('<HelloWorld msg="Welcome to Your Vue.js App" />\n', "src/App.vue"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor(":root {\n  --bright-blue: oklch(51.01% 0.274 263.83);\n}\n", "src/styles.css"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor("<li>Vite + React</li>\n"), []);
+  assert.deepStrictEqual(rulesFor(":root { --brand: #ff5d01; --bright-blue: oklch(0.62 0.19 255); }\n", "a.css"), []);
+});
+
 test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "template-theme");
 
@@ -8782,6 +8833,14 @@ test("default-font counts a --font-* custom property as a second family (issue #
   assert.deepStrictEqual(rulesFor(":root { --font-size-base: 16px; --font-weight-bold: 700; --font-line-tight: 1.25; }\nbody { font-family: Inter, sans-serif; }\n", "a.css").length, 1);
 });
 
+test("default-font reads Inter Display as the same family", () => {
+  const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\n'), ["default-font"]);
+  // A second family is the pairing the rule lets through, and Inter Tight stays a near miss.
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\nh1 { font-family: Fraunces, serif; }\n'), []);
+  assert.deepStrictEqual(rulesFor('body { font-family: "Inter Tight", sans-serif; }\n'), []);
+});
+
 test("default-font counts Inter Variable and InterVariable as Inter (issue #575)", () => {
   const linesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "default-font").map((f) => f.line);
   // The repro from the issue: one font, reported once on the first Inter.
@@ -9960,6 +10019,14 @@ test("fixed-text-size reads adjustsFontForContentSizeCategory = false", () => {
   assert.deepStrictEqual(rulesFor("label.adjustsFontForContentSizeCategory = true\nlabel.font = UIFont.systemFont(ofSize: 12)\n"), []);
   assert.deepStrictEqual(rulesFor("label.font = UIFont.systemFont(ofSize: 12)\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("badge.font = UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: 11))\nbadge.adjustsFontForContentSizeCategory = false\n"), []);
+});
+
+test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
+  const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { text-size-adjust: 100%; }\n"), []);
+  assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
 });
 
 test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
