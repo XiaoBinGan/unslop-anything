@@ -143,6 +143,21 @@ Exit code `2` means findings, so it can gate a pull request. It reads code, not 
 
 Flags, ignore comments, `.unslop-anything/config.json`, what it skips and a CI example: [docs/detector.md](docs/detector.md).
 
+## In CI
+
+The composite action runs the detector on a pull request without an `npx` step of your own. It fails the job with the detector's own exit code, and writes the report to the job summary:
+
+```yaml
+- uses: erkamyaman/unslop-anything@v3
+  with:
+    path: src
+    fail-on: noticeable   # critical | noticeable | minor
+    platform: ""          # optional: mobile | web | universal
+    sarif: unslop.sarif   # optional, for upload-sarif
+```
+
+The action runs the matching `unslop-anything@<same version>` CLI, so the action and the rules never drift. `path` takes one or more folders, space separated, and defaults to `.`.
+
 ## What it won't do
 
 - **It can't see your app run.** The detector reads code. The skill looks at screens when your agent can open them, and says so when it couldn't.
