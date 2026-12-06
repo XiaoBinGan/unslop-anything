@@ -3610,6 +3610,64 @@ test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", (
   assert.deepStrictEqual(rulesFor('<InputGroup placeholder="Email" />\n<InputOTP placeholder="000000" />\n'), []);
 });
 
+test("placeholder-label checks MUI, Fluent UI and Vuetify text fields", () => {
+  const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
+  const repro = [
+    "export function SignUp() {",
+    "  return (",
+    "    <form>",
+    '      <TextField placeholder="Enter your email" fullWidth />',
+    "    </form>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(repro, "SignUp.tsx").map((f) => `${f.rule}:${f.line}`), ["placeholder-label:4"]);
+  assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Enter your email" />\n', "SignUp.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<VTextField\n  placeholder="Enter your email"\n/>\n', "SignUp.vue"), ["placeholder-label"]);
+  // A component's label prop is a real label, literal as in React and bound as in Vue.
+  assert.deepStrictEqual(rulesFor('<TextField label="Email" placeholder="you@example.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<TextField label={t("email")} placeholder="you@example.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<v-text-field label="Email" placeholder="you@example.com" />\n', "SignUp.vue"), []);
+  assert.deepStrictEqual(rulesFor('<v-text-field :label="emailLabel" placeholder="you@example.com" />\n', "SignUp.vue"), []);
+  // aria-label, a spread and a surrounding <FormLabel> quiet it the same way.
+  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" aria-label="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" {...props} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormControl>\n  <FormLabel>Email</FormLabel>\n  <TextField placeholder="you@example.com" />\n</FormControl>\n'), []);
+  // A native input has no label prop, and a longer name is another component.
+  assert.deepStrictEqual(rulesFor('<input label="Email" placeholder="Email" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<TextFieldset placeholder="Email" />\n<TextFieldProps placeholder="Email" />\n'), []);
+});
+
+test("placeholder-label keeps a MUI InputLabel and an Ant Design Form.Item label quiet", () => {
+  const lines = (src, file = "SignUp.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  // A <FormControl> labelled by an <InputLabel> is labelled.
+  assert.deepStrictEqual(lines('<FormControl>\n  <InputLabel htmlFor="email">Email</InputLabel>\n  <Input id="email" placeholder="you@example.com" />\n</FormControl>\n'), []);
+  assert.deepStrictEqual(lines('<FormControl>\n  <InputLabel>Email</InputLabel>\n  <Input placeholder="you@example.com" />\n</FormControl>\n'), []);
+  // Ant Design's <Form.Item label="Email"> carries the label as a prop.
+  assert.deepStrictEqual(lines('<Form.Item label="Email">\n  <Input placeholder="you@example.com" />\n</Form.Item>\n'), []);
+  // A Form.Item with no label, and a FormControl with no label child, still report.
+  assert.deepStrictEqual(lines('<Form.Item>\n  <Input placeholder="you@example.com" />\n</Form.Item>\n'), [2]);
+  assert.deepStrictEqual(lines('<FormControl>\n  <Input placeholder="Email" />\n</FormControl>\n'), [2]);
+});
+
+test("placeholder-label reads Ionic, Quasar, Element Plus and PrimeVue inputs", () => {
+  const lines = (src, file = "SignUp.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  assert.deepStrictEqual(lines('<ion-input placeholder="Email" />\n'), [1]);
+  assert.deepStrictEqual(lines('<ion-textarea placeholder="Message" />\n'), [1]);
+  assert.deepStrictEqual(lines('<q-input placeholder="Email" v-model="email" />\n', "SignUp.vue"), [1]);
+  assert.deepStrictEqual(lines('<el-input placeholder="Email" />\n', "SignUp.vue"), [1]);
+  assert.deepStrictEqual(lines('<a-input placeholder="Email" />\n', "SignUp.vue"), [1]);
+  assert.deepStrictEqual(lines('<InputText placeholder="Email" />\n', "SignUp.vue"), [1]);
+  // A label attribute keeps every one of them quiet.
+  assert.deepStrictEqual(lines('<ion-input placeholder="Email" label="Email" />\n'), []);
+  assert.deepStrictEqual(lines('<InputText placeholder="Email" aria-label="Email" />\n', "SignUp.vue"), []);
+  // Shoelace and FAST name their text field the same way.
+  assert.deepStrictEqual(lines('<s-input placeholder="Email"></s-input>\n', "SignUp.html"), [1]);
+  assert.deepStrictEqual(lines('<fast-text-field placeholder="Email"></fast-text-field>\n', "SignUp.html"), [1]);
+  assert.deepStrictEqual(lines('<s-input placeholder="Email" label="Email"></s-input>\n', "SignUp.html"), []);
+});
+
 test("placeholder-label accepts Angular Material mat-label inside mat-form-field (issue #563)", () => {
   const rulesFor = (src) => scanSource(src, "login.component.html", { kind: "web" }).map((f) => f.rule);
   // The issue's repro: mat-label is the real label; placeholder is only a hint.
@@ -3620,6 +3678,27 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<input matInput placeholder="you@example.com" formControlName="email">\n'), ["placeholder-label"]);
   // Two placeholder fields in one mat-form-field: same rule as FormItem (only a single field counts).
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
+});
+
+test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  const bound = [
+    '<input type="email" [placeholder]="emailHint" />',
+    '<textarea [attr.placeholder]="messageHint"></textarea>',
+    '<input type="email" [placeholder]="emailHint" [attr.aria-label]="emailLabel" />',
+    '<tpl><input type="email" [placeholder]="emailHint" /></tpl>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(bound, "login.component.html"), [1, 2, 4]);
+  assert.deepStrictEqual(lines('<ng-template><input [placeholder]="hint" aria-label="Email" /></ng-template>', "login.component.ts"), []);
+  const quiet = [
+    '<input type="email" data-placeholder="Email" />',
+    '<input type="email" [placeholder]="hint" title="Keep [placeholder]= out of a tooltip" aria-label="Email" />',
+    '<input type="hidden" [placeholder]="hint" />',
+    '<input type="submit" [placeholder]="hint" />',
+    '<mat-form-field><mat-label>Email</mat-label><input [attr.placeholder]="hint" /></mat-form-field>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(quiet, "profile.component.html"), []);
 });
 
 test("placeholder-label accepts Angular ARIA label bindings (issue #638)", () => {
