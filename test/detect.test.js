@@ -98,6 +98,17 @@ test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => 
   assert.deepStrictEqual(scanSource("VStack { }.ignoresSafeArea(edges: .top)", "a.swift"), []);
 });
 
+test("safe-area-off flags a hand-padded React Native screen", () => {
+  const rulesFor = (src, file = "Header.tsx") => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('import { View } from "react-native";\nconst s = StyleSheet.create({ header: { paddingTop: 44 } });\n'), ["safe-area-off"]);
+  assert.deepStrictEqual(rulesFor('import { View } from "react-native";\nconst s = StyleSheet.create({ footer: { paddingBottom: 34 } });\n'), ["safe-area-off"]);
+  // The platform API, a small padding, and a non-React-Native file stay quiet.
+  assert.deepStrictEqual(rulesFor('import { SafeAreaView } from "react-native";\nconst s = { paddingTop: 44 };\n'), []);
+  assert.deepStrictEqual(rulesFor('import { useSafeAreaInsets } from "react-native-safe-area-context";\nconst i = useSafeAreaInsets();\nconst s = { paddingTop: 44 };\n'), []);
+  assert.deepStrictEqual(rulesFor('import { View } from "react-native";\nconst s = { paddingTop: 16 };\n'), []);
+  assert.deepStrictEqual(rulesFor("const s = { paddingTop: 44 };\n"), []);
+});
+
 test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom] (issue #744)", () => {
   const lines = (src) =>
     scanSource(src, "Feed.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);

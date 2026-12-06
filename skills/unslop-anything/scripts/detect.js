@@ -3706,10 +3706,18 @@ const rules = [
     id: "safe-area-off",
     family: "native-fit",
     severity: "minor",
-    stacks: ["swift"],
+    stacks: ["swift", "js"],
     message: "Safe area ignored. Content may sit under the notch or home indicator.",
     fix: "Ignore the safe area for backgrounds only, e.g. .background(Color.surface.ignoresSafeArea()).",
-    find({ code }) {
+    find({ code, stack }) {
+      // React Native has no safe area by default, so a hand-padded screen hard-codes the
+      // iOS status bar (44, 47, 59) or the home indicator (34). A file that uses the
+      // platform API (SafeAreaView, useSafeAreaInsets) is left alone.
+      if (stack === "js") {
+        if (!/["']react-native["']/.test(code)) return [];
+        if (/\bSafeAreaView\b|\buseSafeAreaInsets\b|\bsafeAreaInsets\b/.test(code)) return [];
+        return [...matches(/\bpadding(?:Top|Bottom|Left|Right)\s*:\s*(?:34|44|47|49|59)\b/g, code)].map((m) => m.index);
+      }
       const hits = [];
       const fullEdges = "(?:\\.(?:all|vertical)\\b|\\[(?:[^\\]]{0,200}\\.top\\b[^\\]]{0,200}\\.bottom\\b|[^\\]]{0,200}\\.bottom\\b[^\\]]{0,200}\\.top\\b)[^\\]]{0,200}\\])";
       const safeAreaRe = new RegExp(`\\.ignoresSafeArea\\(\\s*(?:\\.(?:all|container)\\s*)?(?:,?\\s*edges:\\s*${fullEdges}\\s*)?\\)|\\.edgesIgnoringSafeArea\\(\\s*${fullEdges}\\s*\\)`);
