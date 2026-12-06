@@ -2840,6 +2840,14 @@ test("an arrow function in an attribute does not end the tag for clickable-div a
   assert.deepStrictEqual(rulesFor("<img src={src} onError={() => setBroken(true)} />\n"), ["img-no-alt"]);
 });
 
+test("img-no-alt reads MUI's Avatar src", () => {
+  const rulesFor = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Avatar src="/a.png" />\n'), ["img-no-alt"]);
+  // Initials draw no picture, and an alt is the label.
+  assert.deepStrictEqual(rulesFor("<Avatar>AD</Avatar>\n"), []);
+  assert.deepStrictEqual(rulesFor('<Avatar src="/a.png" alt="Ada" />\n'), []);
+});
+
 test("img-no-alt flags Next.js <Image> without alt, and ignores <ImageGallery>", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // Flagged: the exact line from the issue.
