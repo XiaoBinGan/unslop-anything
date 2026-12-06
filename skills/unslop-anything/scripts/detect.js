@@ -5588,6 +5588,19 @@ const rules = [
         const fields = [...matches(/<(?:input|textarea|Input|Textarea)(?=[\s/>])/, body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
         if (fields.length === 1) wrapped.push([m.index, close]);
       }
+      // A form item that carries its label as a prop labels the field inside it: antd's
+      // <Form.Item label="Email">, Element's <el-form-item label>, Ant Design Vue's
+      // <a-form-item>, Naive UI's <n-form-item> and TDesign's <t-form-item> (issue #963).
+      for (const m of matches(/<(Form\.Item|FormItem|el-form-item|ElFormItem|a-form-item|AFormItem|n-form-item|NFormItem|t-form-item|TFormItem)(?=[\s/>])/g, code)) {
+        if (fieldBudget.spent > SCAN_BUDGET) break;
+        const tagClose = budgetedTagEnd(code, m.index + m[0].length, fieldBudget);
+        if (tagClose === -1 || code[tagClose - 1] === "/") continue;
+        const tag = code.slice(m.index, tagClose);
+        if (!/\slabel\s*=/.test(tag) || /\slabel\s*=\s*(?:""|'')/.test(tag)) continue;
+        const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
+        fieldBudget.spent += close === -1 ? code.length : close - tagClose;
+        if (close !== -1) wrapped.push([m.index, close]);
+      }
       const hits = [];
       const budget = { spent: 0 };
       // Include Angular ARIA bindings (issue #638) and label props on UI components.
