@@ -4277,6 +4277,15 @@ const rules = [
         hits.push(m.index);
         break;
       }
+      // A Tailwind v3 sheet applies the animation from a class: @apply animate-bounce
+      // has no motion-safe: or motion-reduce: variant on its line, and reads like the
+      // same class in a className. A spinner and a skeleton keep their exemption.
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s\]"'`]+\])[^;{}\n]*/g, code)) {
+        if (/\bmotion-(?:safe|reduce):/.test(m[0])) continue;
+        if (isSkeletonPulse(code, m, file)) continue;
+        hits.push(m.index);
+        break;
+      }
       return hits.length ? [Math.min(...hits)] : [];
     },
   },

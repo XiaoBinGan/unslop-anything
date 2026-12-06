@@ -1465,6 +1465,17 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   );
 });
 
+test("reduced-motion reads a Tailwind @apply animation in a stylesheet", () => {
+  const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  assert.deepStrictEqual(rulesFor(".badge {\n  @apply animate-bounce;\n}\n"), [2]);
+  assert.deepStrictEqual(rulesFor(".badge {\n  @apply animate-[fadeIn_0.5s];\n}\n"), [2]);
+  // A variant pair, a spinner and a skeleton are covered by the same carve-outs as a class string.
+  assert.deepStrictEqual(rulesFor(".badge {\n  @apply animate-bounce motion-reduce:animate-none;\n}\n"), []);
+  assert.deepStrictEqual(rulesFor(".spinner {\n  @apply animate-spin;\n}\n"), []);
+  assert.deepStrictEqual(rulesFor(".a {\n  @apply animate-pulse bg-gray-200;\n}\n"), []);
+  assert.deepStrictEqual(rulesFor(".a {\n  @apply transition-all;\n}\n"), []);
+});
+
 test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #580)", () => {
   const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
   const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
