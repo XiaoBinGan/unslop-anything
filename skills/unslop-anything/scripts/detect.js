@@ -3749,10 +3749,18 @@ const rules = [
         }
       }
       if (stack === "js") {
+        // A spacing written as a string ("0.1em") is the same track as the number 0.9.
+        const trackedString = /letterSpacing\s*:\s*["'](?:0\.[1-9]\d*|[1-9][\d.]*)(?:em|rem|px)["']/;
         for (const m of matches(/textTransform:\s*["']uppercase["']/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           const ls = /letterSpacing:\s*(\d+(?:\.\d+)?)/.exec(around);
-          if (ls && +ls[1] >= 0.8) hits.push(m.index);
+          if ((ls && +ls[1] >= 0.8) || trackedString.test(around)) hits.push(m.index);
+        }
+        // Chakra and Theme UI take the same style as props:
+        // <Text textTransform="uppercase" letterSpacing="0.1em">.
+        for (const m of matches(/textTransform\s*=\s*["']uppercase["']/g, code)) {
+          const around = code.slice(Math.max(0, m.index - 200), m.index + 200);
+          if (/letterSpacing\s*=\s*["'](?:0\.[1-9]\d*|[1-9][\d.]*)(?:em|rem|px)["']/.test(around)) hits.push(m.index);
         }
         // MUI's Typography variant="overline" is the built-in tracked-caps eyebrow (#789). The
         // same tag may turn the style off with sx textTransform none or letterSpacing 0.

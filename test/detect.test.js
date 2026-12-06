@@ -5207,6 +5207,16 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
   );
 });
 
+test("tracked-caps-label reads a prop string and an sx string spacing", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.1em">Features</Text>\n'), ["tracked-caps-label"]);
+  assert.deepStrictEqual(rulesFor('<Typography sx={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>Features</Typography>\n'), ["tracked-caps-label"]);
+  assert.deepStrictEqual(rulesFor('<Typography sx={{ textTransform: "uppercase", letterSpacing: 0.9 }}>Features</Typography>\n'), ["tracked-caps-label"]);
+  // A small spacing and a label with no uppercase are not the eyebrow.
+  assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.02em">Features</Text>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Text letterSpacing="0.1em">Features</Text>\n'), []);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
