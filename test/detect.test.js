@@ -46,6 +46,16 @@ test("UIKit slop is caught", () => {
   }
 });
 
+test("back-gesture flags a hidden navigation bar in SwiftUI", () => {
+  const rulesFor = (src, file = "Detail.swift") => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("ContentView().toolbar(.hidden, for: .navigationBar)\n"), ["back-gesture"]);
+  assert.deepStrictEqual(rulesFor("ContentView().navigationBarHidden(true)\n"), ["back-gesture"]);
+  assert.deepStrictEqual(rulesFor("ContentView().navigationBarBackButtonHidden(true)\n"), ["back-gesture"]);
+  // Hiding another bar, and turning the bar back on, stay quiet.
+  assert.deepStrictEqual(rulesFor("ContentView().toolbar(.hidden, for: .tabBar)\n"), []);
+  assert.deepStrictEqual(rulesFor("ContentView().navigationBarHidden(false)\n"), []);
+});
+
 test("back-gesture flags a force-unwrapped interactivePopGestureRecognizer (issue #461)", () => {
   const lines = (src, file = "Back.swift") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
   const src = "import UIKit\nfunc a() { navigationController!.interactivePopGestureRecognizer!.isEnabled = false }\nfunc b() { navigationController?.interactivePopGestureRecognizer?.isEnabled = false }\nfunc c() { navigationController?.interactivePopGestureRecognizer?.isEnabled = true }\n";
