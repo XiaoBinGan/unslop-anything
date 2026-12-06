@@ -3864,7 +3864,8 @@ const rules = [
           spent += close - open;
           if (spent > SCAN_BUDGET || previews.some(([a, b]) => m.index > a && m.index < b)) continue;
           const args = [...expressionItems(source, open + 1, close - 1)];
-          if (args.length === 2 && /^\s*1(?:\.0+)?f\s*$/.test(args[1])) hits.push(m.index);
+          // Kotlin's float suffix is case-insensitive: 1F is the same literal as 1f (issue #980).
+          if (args.length === 2 && /^\s*1(?:\.0+)?[fF]\s*$/.test(args[1])) hits.push(m.index);
         }
       }
       if (stack === "dart") {

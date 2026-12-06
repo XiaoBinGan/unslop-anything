@@ -10067,6 +10067,14 @@ test("fixed-text-size reads Kotlin fontScale = 1f, .dp.toSp() and setTextSize in
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads Density with the upper-case float suffix (issue #980)", () => {
+  const rulesFor = (src) => scanSource(src, "Theme.kt", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1F)) {}\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {}\n"), ["fixed-text-size"]);
+  // Any other scale still lets text grow.
+  assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1.3F)) {}\n"), []);
+});
+
 test("fixed-text-size reads a positional Density(..., 1f) fontScale (issue #750)", () => {
   const lines = (src) => scanSource(src, "AppTheme.kt", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   for (const [src, line] of [
