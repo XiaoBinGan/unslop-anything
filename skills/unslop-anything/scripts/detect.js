@@ -6254,7 +6254,7 @@ const rules = [
       const hides = /(?:^|[;\s])(?:opacity\s*:\s*0(?:\.0*)?%?|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?=;|$)/;
       const shows = /(?:^|[;\s])(?:opacity\s*:\s*(?:1(?:\.0*)?|100%)|visibility\s*:\s*visible)\s*(?:!important\s*)?(?=;|$)/;
       const skip = /:(?:hover|focus|active|checked|disabled|empty|not|has|target|placeholder|invalid|focus-within|focus-visible|is|where)\b|::|\[(?:hidden|aria-|data-state|open|x-cloak)|(?:^|[\s.#])(?:html\.)?(?:js|has-js|js-enabled|no-js)(?![\w-])|-(?:enter|leave|appear|exit)(?:-from|-to|-active|-done)?(?![\w-])/i;
-      const reveal = /\.[\w-]*(?:reveal|fade|animate|anim|in-?view|aos|on-?scroll|scroll-?in|slide-?(?:in|up)|stagger|observe)[\w-]*|\[data-(?:aos|animate|reveal|sal|scroll|anim)/i;
+      const reveal = /\.[\w-]*(?:reveal|fade|animate|anim|in-?view|aos|on-?scroll|scroll-?in|slide-?(?:in|up)|stagger|observe|gsap)[\w-]*|\[data-(?:aos|animate|reveal|sal|scroll|anim|gsap)/i;
       const lastCompound = (sel) => sel.trim().split(/\s*[>+~]\s*|\s+/).pop();
       for (const sheet of stylesheets(code, stack)) {
         if (/@starting-style\b|animation-timeline\s*:/.test(sheet.text)) continue;
@@ -6268,6 +6268,8 @@ const rules = [
             if (!s || skip.test(s)) return false;
             const last = lastCompound(s);
             if (!reveal.test(last)) return false;
+            // AOS pairs two different classes: .aos-init hides and .aos-animate shows.
+            if (/\.aos-init\b/i.test(s) && shown.some((t) => /\.aos-animate\b/i.test(t))) return true;
             return shown.some((t) => {
               if (t === s) return false;
               const tLast = lastCompound(t);

@@ -66,6 +66,16 @@ test("placeholder-content flags stock faces, placeholder images and placeholder 
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Revenue $123,4567</p>\n", "a.html"), []);
 });
 
+test("hidden-at-rest reads AOS's two-class pair", () => {
+  const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
+  // The hide class alone, with nothing that reveals it, stays quiet.
+  assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n"), []);
+  // GSAP's data attribute and class spellings are the same pair.
+  assert.deepStrictEqual(rulesFor("[data-gsap] { opacity: 0; }\n[data-gsap].gsap-in { opacity: 1; }\n"), ["hidden-at-rest"]);
+  assert.deepStrictEqual(rulesFor(".gsap-fade { opacity: 0; }\n.gsap-fade.is-in { opacity: 1; }\n"), ["hidden-at-rest"]);
+});
+
 test("hidden-at-rest flags a reveal class that only a script makes visible", () => {
   const shown = ".reveal { opacity: 0; transform: translateY(16px); }\n.reveal.is-visible { opacity: 1; transform: none; }\n";
   assert.deepStrictEqual(linesFor("hidden-at-rest", shown, "a.css"), [1]);
