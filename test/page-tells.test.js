@@ -96,6 +96,10 @@ test("animate-layout flags transitions and keyframes on width, height, position 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 p-2">x</div>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<p className="text-left">مرحبا بكم</p>\n', "a.tsx"), [1]);
+  // The physical offsets are the same tell (issue reported from 3.5.0).
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="left-0 right-0">x</div>\n', "a.html"), [2]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="inset-0">x</div>\n', "a.html"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="-left-0">x</div>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl"><style>\n.card { margin-left: 8px }\n</style>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", "<style>\n.t { letter-spacing: .1em }\n</style>\n<p class=\"t\">مرحبا</p>\n", "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 rtl:mr-4 rtl:ml-0">x</div>\n', "a.html"), []);
