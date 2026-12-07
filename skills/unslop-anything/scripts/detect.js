@@ -6184,7 +6184,7 @@ const rules = [
         if (close === -1) continue;
         const inner = code.slice(open + 1, open + close);
         const accents = [];
-        for (const c of matches(/<(span|em|i|strong|b|mark)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
+        for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
           const [, tag, attrs, text] = c;
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
@@ -6192,7 +6192,7 @@ const rules = [
           const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);
           const classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
           const styled = /\bstyle\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\{[^}]*\bcolor\s*:)/i.test(attrs);
-          if (lower === "em" || lower === "i" || lower === "mark" || styled || colorClass.test(` ${classText}`)) accents.push(c);
+          if (lower === "em" || lower === "i" || lower === "mark" || lower === "u" || styled || colorClass.test(` ${classText}`)) accents.push(c);
         }
         if (!accents.length || accents.length > 2) continue;
         let rest = inner;

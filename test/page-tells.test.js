@@ -29,6 +29,14 @@ test("hover-no-focus flags a control styled on hover in a file with no focus sty
   assert.deepStrictEqual(linesFor("hover-no-focus", 'const css = ".btn:hover { color: red }";\n', "a.tsx"), []);
 });
 
+test("accent-word reads an underlined word in a heading", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<h1>Our <u>fast</u> platform</h1>\n"), ["accent-word"]);
+  // A plain heading, and a note outside the heading, stay quiet.
+  assert.deepStrictEqual(rulesFor("<h1>Our fast platform</h1>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>See <u>note</u>.</p>\n"), []);
+});
+
 test("accent-word flags one colored, italic or highlighted phrase inside a heading", () => {
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span class="text-indigo-600">faster</span></h1>\n', "a.html"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", "<h2>Built for <em>busy</em> teams</h2>\n", "a.html"), [1]);
