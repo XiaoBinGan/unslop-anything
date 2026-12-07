@@ -6291,7 +6291,7 @@ const rules = [
     fix: "Animate transform and opacity instead: scaleX for a progress bar, translate for a slide, grid-template-rows for an accordion.",
     find({ code, stack }) {
       const hits = [];
-      const layout = /(?<![\w-])(?:width|height|top|left|right|bottom|margin(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|padding(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?)(?![\w-])/;
+      const layout = /(?<![\w-])(?:width|height|top|left|right|bottom|margin(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|padding(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|inset(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|gap|grid-template-(?:rows|columns))(?![\w-])/;
       for (const m of matches(/(?<![\w-])transition(?:-property)?\s*:\s*([^;{}"'`<>\n]*)/, code)) {
         if (layout.test(m[1])) hits.push(m.index);
       }

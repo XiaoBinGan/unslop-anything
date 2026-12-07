@@ -80,6 +80,16 @@ test("hidden-at-rest flags a reveal class that only a script makes visible", () 
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".menu-panel { opacity: 0 }\n.menu-panel.open { opacity: 1 }\n", "a.css"), []);
 });
 
+test("animate-layout reads inset, gap and grid-template transitions", () => {
+  const rulesFor = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[inset]" />\n'), ["animate-layout"]);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[gap]" />\n'), ["animate-layout"]);
+  assert.deepStrictEqual(rulesFor('<div className="transition-[grid-template-rows]" />\n'), ["animate-layout"]);
+  // Colour and transform are the fix, not the tell.
+  assert.deepStrictEqual(rulesFor('<div className="transition-[color]" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
+});
+
 test("animate-layout flags transitions and keyframes on width, height, position and spacing", () => {
   assert.deepStrictEqual(linesFor("animate-layout", ".panel { transition: width 300ms ease; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", ".drawer { transition-property: left; }\n", "a.css"), [1]);
