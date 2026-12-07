@@ -5665,7 +5665,10 @@ const rules = [
           if (expression.startsWith("...")) hasSpread = true;
         });
         // alt={undefined}, alt={null} and an alt of only whitespace render as no alt at all.
-        const altUndefined = /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}/.test(tag) || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
+        // Only JSX, Svelte and Astro evaluate a brace expression: in plain HTML alt={undefined}
+        // is the literal text, and in Svelte a glued suffix (alt={undefined}Chart) makes a string.
+        const altUndefined = (evaluatesBraceAttrs && /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}(?![\w])/.test(tag))
+          || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
         const hasAlt = (!altUndefined && /[\s:\[.]alt\]?\s*=/.test(stripped))
           || hasAltShorthand
           || hasSpread
