@@ -99,6 +99,21 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
 });
 
+test("placeholder-content reads literal v0 image sources but leaves fallbacks alone (issue #1031)", () => {
+  const flagged = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).some((f) => f.rule === "placeholder-content");
+  for (const tag of ["img", "Image", "AvatarImage"]) {
+    for (const path of ["/placeholder.svg?height=400&width=600", "/placeholder.svg", "/placeholder.jpg", "/placeholder-user.jpg", "/placeholder-logo.svg", "/placeholder-logo.png"]) {
+      assert.ok(flagged(`<${tag} src="${path}" />`));
+      assert.ok(flagged(`<${tag} src={"${path}"} />`));
+      assert.ok(flagged(`<${tag} src={'${path}'} />`));
+    }
+    for (const expr of ['post.image || "/placeholder.svg"', 'post.image ?? "/placeholder.svg"']) {
+      assert.ok(!flagged(`<${tag} src={${expr}} />`));
+    }
+  }
+  assert.ok(!flagged('<img data-src="/placeholder.svg" src="/cover.jpg" />'));
+});
+
 test("template-punctuation reads an arrow in its own span at the end of a label (issue #1027)", () => {
   const flagged = [
     ['<a href="/docs">Read the docs <span aria-hidden="true">→</span></a>\n', "a.html", 1],
