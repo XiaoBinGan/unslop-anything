@@ -4005,7 +4005,15 @@ const rules = [
           popScope.lastIndex = open + 1;
           const args = [...expressionItems(dartCode, open + 1, closeOf(dartCode, open) - 1)].map((a) => a.trim());
           const canPopFalse = args.some((a) => /^canPop\s*:\s*false$/.test(a));
-          const hasCallback = args.some((a) => /^onPopInvoked(?:WithResult)?\s*:/.test(a));
+          // An empty callback body (issue #1040) does nothing on Back, exactly like the call
+          // without one. Kotlin's BackHandler {} is read the same way (#791).
+          const hasCallback = args.some((a) => {
+            const m = /^onPopInvoked(?:WithResult)?\s*:\s*([\s\S]*)$/.exec(a);
+            if (!m) return false;
+            const body = m[1].trim();
+            const block = /^(?:\([^)]*\)|\w+)?\s*(?:=>\s*)?\{([\s\S]*)\}$/.exec(body);
+            return !block || !/^\s*$/.test(block[1]);
+          });
           if (canPopFalse && !hasCallback) hits.push(m.index);
         }
         hits.sort((a, b) => a - b);

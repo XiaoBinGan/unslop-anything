@@ -11491,6 +11491,18 @@ test("back-gesture catches a Flutter PopScope(canPop: false) with no pop callbac
   same(lines('final example = "PopScope(canPop: false, child: CheckoutForm())";\n'), []);
 });
 
+test("back-gesture treats an empty PopScope callback body as no callback (issue #1040)", () => {
+  const same = (got, want) => assert.ok(JSON.stringify(got) === JSON.stringify(want), `+ ${JSON.stringify(got)}\n- ${JSON.stringify(want)}`);
+  const lines = (src) => scanSource(src, "lib/checkout_page.dart", { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  // (didPop, result) {} does nothing on Back, so the screen blocks the gesture.
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvokedWithResult: (didPop, result) {},\n  child: CheckoutForm(),\n)\n"), [1]);
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvoked: () {},\n  child: CheckoutForm(),\n)\n"), [1]);
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvoked: (_) {},\n  child: CheckoutForm(),\n)\n"), [1]);
+  // A body that does something still quiets it.
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvokedWithResult: (didPop, result) { log(didPop); },\n  child: CheckoutForm(),\n)\n"), []);
+});
+
 test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
   const ns = 'xmlns:android="http://schemas.android.com/apk/res/android"';
   const body = [
