@@ -6000,9 +6000,19 @@ const rules = [
       // Ids a <label for/htmlFor> in this file points to (static strings only).
       const labelledBy = new Set();
       const attrValue = (v) => v.replace(/^[{"'\s]+|[}"'\s]+$/g, "");
+      // A brace expression and a string literal are different ids even when the text matches:
+      // htmlFor={emailId} names the variable, htmlFor="emailId" names that string.
+      const labelKey = (v) => {
+        // A brace-wrapped *string literal* is a literal id: htmlFor={"email"} is htmlFor="email".
+        const literal = /^\{\s*(["'`])([^"'`]*)\1\s*\}$/.exec(v.trim());
+        if (literal) return `lit:${literal[2]}`;
+        return (/^\s*\{/.test(v) ? "expr:" : "lit:") + attrValue(v);
+      };
       // shadcn/ui's <Label> renders a <label> (issue #495).
-      for (const m of matches(/<[lL]abel\b[^<>]*?\s:?(?:htmlFor|for)\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/, code)) {
-        labelledBy.add(attrValue(m[1]));
+      // The UI kits' label components take the same htmlFor and render a real <label for>
+      // (issue #1110): shadcn's <FieldLabel>, Chakra's <FormLabel>, MUI's <InputLabel>.
+      for (const m of matches(/<(?:[lL]abel|FieldLabel|FormLabel|InputLabel)\b[^<>]*?\s:?(?:htmlFor|for)\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/, code)) {
+        labelledBy.add(labelKey(m[1]));
       }
       // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair.
       const wrapped = [];
@@ -6083,7 +6093,7 @@ const rules = [
         if (/\{\s*\.\.\./.test(tag)) continue;
         if (/\s\[(?:attr\.)?id\]\s*=/.test(tag)) continue;
         const id = /[\s:]id\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/.exec(tag);
-        if (id && labelledBy.has(attrValue(id[1]))) continue;
+        if (id && labelledBy.has(labelKey(id[1]))) continue;
         if (wrapped.some(([start, close]) => m.index > start && m.index < close)) continue;
         hits.push(m.index);
       }

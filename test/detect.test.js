@@ -4136,6 +4136,19 @@ test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", (
   // The same exemptions as the lowercase tags, with shadcn's <Label>.
   assert.deepStrictEqual(rulesFor('<Input placeholder="Email" aria-label="Email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<Label htmlFor="email">Email</Label>\n<Input id="email" placeholder="you@example.com" />\n'), []);
+  // The UI kits' label components take the same htmlFor (#1110).
+  assert.deepStrictEqual(rulesFor('<FieldLabel htmlFor="email">Email</FieldLabel>\n<input id="email" placeholder="you@x.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormLabel htmlFor="email">Email</FormLabel>\n<input id="email" placeholder="you@x.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<InputLabel htmlFor="email">Email</InputLabel>\n<input id="email" placeholder="you@x.com" />\n'), []);
+  // A component whose htmlFor points at another id does not label this input.
+  assert.deepStrictEqual(rulesFor('<FieldLabel htmlFor="name">Name</FieldLabel>\n<input id="email" placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  // An expression id and a literal id are different ids even when the text matches.
+  assert.deepStrictEqual(rulesFor('<label htmlFor={emailId}>Email</label>\n<input id="emailId" placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<label htmlFor="email">Email</label>\n<input id={email} placeholder="you@x.com" />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<label htmlFor={id}>Email</label>\n<input id={id} placeholder="you@x.com" />\n'), []);
+  // A brace-wrapped string literal is still a literal id.
+  assert.deepStrictEqual(rulesFor('<label htmlFor={"email"}>Email</label>\n<input id="email" placeholder="you@x.com" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<label htmlFor="email">Email</label>\n<input id={"email"} placeholder="you@x.com" />\n'), []);
   assert.deepStrictEqual(rulesFor('<Label>Email <Input placeholder="you@example.com" /></Label>\n'), []);
   assert.deepStrictEqual(rulesFor('<Label htmlFor="name">Name</Label>\n<Input id="email" placeholder="Email" />\n'), ["placeholder-label"]);
   // HeroUI / Mantine inputs carry their own label prop.
