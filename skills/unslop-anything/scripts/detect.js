@@ -5668,11 +5668,16 @@ const rules = [
         if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(top)) continue;
         // MUI `component` and Chakra `as` pick the element rendered: a button, or an anchor with href, is a real control (#713).
         if (
-          /^<(?:Box|Stack|Flex|Grid|Typography|Card|Paper)\b/.test(tag) &&
+          /^<(?:Box|Stack|Flex|Grid|Typography|Card|Paper|Avatar|Chip)\b/.test(tag) &&
           /\s(?:component|as)\s*=/.test(top) &&
-          (/\s(?:component|as)\s*=\s*(?:\{\s*)?["'`]button["'`]/.test(tag) ||
+          // A spread written after the target can override it, so the explicit
+          // value no longer decides what renders (review of #1026).
+          !/\s(?:component|as)\s*=[^<>]*?\{\s*\.\.\./.test(tag) &&
+          // The target must be the whole value: component={"button" === mode ? "button" : "div"}
+          // can render a div, so a leading "button" is not enough (issue #1026 review).
+          (/\s(?:component|as)\s*=\s*(?:["'`]button["'`]|\{\s*["'`]button["'`]\s*\})/.test(tag) ||
             /\s(?:component|as)\s*=\s*\{\s*(?:\w*(?:Button|ButtonBase|Link)|CardActionArea|\w+\.button)\s*\}/.test(tag) ||
-            (/\s(?:component|as)\s*=\s*(?:\{\s*)?["'`]a["'`]/.test(tag) && /\shref\s*=/.test(top)))
+            (/\s(?:component|as)\s*=\s*(?:["'`]a["'`]|\{\s*["'`]a["'`]\s*\})/.test(tag) && /\shref\s*=/.test(top)))
         ) {
           continue;
         }
@@ -6712,19 +6717,6 @@ const rules = [
       for (const re of sources) {
         for (const m of matches(re, code)) {
           if (!inPlaceholder(m.index)) hits.push(m.index);
-        }
-      }
-      // Only a literal image src is a shipped placeholder; a fallback can be intentional (#1031).
-      const placeholderPath = String.raw`\/placeholder(?:\.svg|\.jpg|-user\.jpg|-logo\.(?:svg|png))(?:\?[^"'\s]*)?`;
-      const placeholderSrc = new RegExp(String.raw`\ssrc\s*=\s*(?:\{\s*(["'])${placeholderPath}\1\s*\}|(["'])${placeholderPath}\2)`, "g");
-      for (const tag of matches(/<(?:img|Image|AvatarImage)(?=[\s/>])/, code)) {
-        const start = tag.index + tag[0].length;
-        const end = tagEnd(code, start);
-        if (end < 0) continue;
-        const attrs = code.slice(start, end);
-        const own = ownTagAttributeScanner(attrs, 0);
-        for (const src of matches(placeholderSrc, attrs)) {
-          if (own(src.index)) hits.push(start + src.index + 1);
         }
       }
       return hits;

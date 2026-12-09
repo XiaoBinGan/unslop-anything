@@ -7159,6 +7159,20 @@ test("clickable-div flags onClick on MUI and Chakra layout components like Box a
 
   // Rendering a real control (MUI component, Chakra as) keeps it quiet.
   assert.deepStrictEqual(linesFor('<Box component="button" onClick={open}>Open</Box>\n'), []);
+  // Avatar and Chip render a real control too when MUI is told to (#1026 follow-up).
+  assert.deepStrictEqual(linesFor('<Avatar component="button" onClick={open}>AD</Avatar>\n'), []);
+  assert.deepStrictEqual(linesFor('<Avatar component={ButtonBase} onClick={open}>AD</Avatar>\n'), []);
+  assert.deepStrictEqual(linesFor('<Chip component="button" onClick={open} label="Tag" />\n'), []);
+  // A conditional target can render a div, so a leading "button" is not enough.
+  assert.deepStrictEqual(linesFor('<Avatar component={"button" === mode ? "button" : "div"} onClick={open}>AD</Avatar>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Chip component={"a" === m ? "a" : "div"} href="/x" onClick={go}>T</Chip>\n'), [1]);
+  // The whole value in braces is still a static target.
+  assert.deepStrictEqual(linesFor('<Avatar component={"button"} onClick={open}>AD</Avatar>\n'), []);
+  // A spread after the target can override it, so the exemption does not hold.
+  assert.deepStrictEqual(linesFor('<Avatar component="button" {...props} onClick={open}>AD</Avatar>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Box component="button" {...rest} onClick={open}>Open</Box>\n'), [1]);
+  // A spread written before the target does not: the explicit value wins.
+  assert.deepStrictEqual(linesFor('<Avatar {...props} component="button" onClick={open}>AD</Avatar>\n'), []);
   assert.deepStrictEqual(linesFor('<Box component="a" href="/plan" onClick={open}>Plan</Box>\n'), []);
   assert.deepStrictEqual(linesFor('<Box as="button" onClick={open}>Open</Box>\n'), []);
   assert.deepStrictEqual(linesFor('<Box as="a" href="/plan" onClick={open}>Plan</Box>\n'), []);
