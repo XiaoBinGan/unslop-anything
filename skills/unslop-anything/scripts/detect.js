@@ -3061,9 +3061,15 @@ const rules = [
       // bg="green.500" /> are the same 8px dot.
       if (stack === "js" || stack === "web") {
         for (const b of matches(/<Badge\b[^>]*\bvariant\s*=\s*["']dot["']/g, code)) hits.push(b.index);
-        // antd's own stylesheet draws the dot with .ant-badge-status-dot.
-        for (const b of matches(/["'][^"'\n]*\bant-badge-status-dot\b[^"'\n]*["']/g, code)) hits.push(b.index);
+        // Quasar's <q-badge dot />, Vuetify's <v-badge dot /> and Mantine's <Indicator dot />
+        // are the same dot with no text.
+        for (const b of matches(/<[qv]-badge\b[^>]*\bdot\b|<Indicator\b[^>]*\bdot\b/g, code)) hits.push(b.index);
+        // antd's own stylesheet draws the dot with .ant-badge-status-dot, and PrimeVue's
+        // with .p-badge-dot.
+        for (const b of matches(/["'][^"'\n]*\b(?:ant-badge-status-dot|p-badge-dot|el-badge__content)\b[^"'\n]*["']/g, code)) hits.push(b.index);
         for (const b of matches(/<Box\b[^>]*\bboxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}[^>]*\bborderRadius\s*=\s*["']full["'][^>]*\bbg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']/g, code)) hits.push(b.index);
+        // Chakra's string spellings of the same 8px dot, with <Circle> or a sized <Box>.
+        for (const b of matches(/<(?:Circle|Box)\b[^>]*\b(?:size|boxSize|w|width)\s*=\s*["'](?:8px|0\.5rem)["'][^>]*\b(?:bg|background)\s*=\s*["'][a-z]+\.\d{3}["']/g, code)) hits.push(b.index);
       }
       // antd's <Badge status="success" /> draws the same 8px dot before its text.
       if (stack === "js" || stack === "web") {

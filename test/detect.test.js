@@ -8613,7 +8613,26 @@ test("status-dot reads antd's Badge status dot", () => {
   assert.deepStrictEqual(rulesFor('<Box boxSize={10} borderRadius="full" bg="green.500" />\n'), []);
   // antd's own stylesheet spells the dot as a class.
   assert.deepStrictEqual(rulesFor('<span className="ant-badge-status-dot ant-badge-status-success" />\n'), ["status-dot"]);
+  // PrimeVue spells the same dot as .p-badge-dot.
+  assert.deepStrictEqual(rulesFor('<span className="p-badge-dot" />\n'), ["status-dot"]);
+  // Element Plus draws the same dot as .el-badge__content.
+  assert.deepStrictEqual(rulesFor('<span className="el-badge__content" />\n'), ["status-dot"]);
+  // Quasar's <q-badge dot /> is the dot with no text on it.
+  assert.deepStrictEqual(rulesFor('<q-badge dot color="green" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("<q-badge>3</q-badge>\n"), []);
+  // Vuetify spells it <v-badge dot />.
+  assert.deepStrictEqual(rulesFor('<v-badge dot color="green" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<v-badge content="3" />\n'), []);
+  // Mantine spells it <Indicator dot />.
+  assert.deepStrictEqual(rulesFor('<Indicator dot color="green" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Indicator label="3" />\n'), []);
+  // Chakra's string spellings of the same dot.
+  assert.deepStrictEqual(rulesFor('<Circle size="8px" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box w="8px" h="8px" borderRadius="full" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box w="48px" bg="green.500" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<Circle size="8px" />\n'), []);
   assert.deepStrictEqual(rulesFor('<span className="status-dot" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<span className="p-badge" />\n'), []);
 });
 
 test("status-dot catches plain CSS dots in stylesheets and style blocks", () => {
