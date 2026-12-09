@@ -6714,19 +6714,6 @@ const rules = [
           if (!inPlaceholder(m.index)) hits.push(m.index);
         }
       }
-      // Only a literal image src is a shipped placeholder; a fallback can be intentional (#1031).
-      const placeholderPath = String.raw`\/placeholder(?:\.svg|\.jpg|-user\.jpg|-logo\.(?:svg|png))(?:\?[^"'\s]*)?`;
-      const placeholderSrc = new RegExp(String.raw`\ssrc\s*=\s*(?:\{\s*(["'])${placeholderPath}\1\s*\}|(["'])${placeholderPath}\2)`, "g");
-      for (const tag of matches(/<(?:img|Image|AvatarImage)(?=[\s/>])/, code)) {
-        const start = tag.index + tag[0].length;
-        const end = tagEnd(code, start);
-        if (end < 0) continue;
-        const attrs = code.slice(start, end);
-        const own = ownTagAttributeScanner(attrs, 0);
-        for (const src of matches(placeholderSrc, attrs)) {
-          if (own(src.index)) hits.push(start + src.index + 1);
-        }
-      }
       return hits;
     },
   },
@@ -6813,7 +6800,10 @@ const rules = [
         const brace = m.index + m[0].length - 1;
         const end = closeIndex(code, brace);
         const body = code.slice(brace, end === -1 ? undefined : end);
-        if (/(?:^|[{;\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?)\s*:/.test(body)) hits.push(m.index);
+        // The keyframe branch reads the same layout properties as the transition branch (#1109).
+        // CSS property names are case-insensitive, so INSET: counts like inset:. A string value
+        // such as --label: "gap: 1rem" is not a declaration, so quoted text is blanked first.
+        if (/(?:^|[{;\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|inset(?:-[a-z-]+)?|gap|grid-template-(?:rows|columns))\s*:/i.test(blankLiterals(body, stack))) hits.push(m.index);
       }
       return hits;
     },
