@@ -13,7 +13,7 @@ jobs:
     name: The slop fixture fails the job
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: detect
         uses: ./
         continue-on-error: true
@@ -30,7 +30,7 @@ jobs:
     name: The clean fixture passes the job
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./
         with:
           path: test/fixtures/clean
