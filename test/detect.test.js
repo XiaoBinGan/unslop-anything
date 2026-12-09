@@ -752,6 +752,26 @@ test("buzzword-copy flags every form of harness, streamline, transform and boost
   assert.deepStrictEqual(buzz("<p>A streamlined checkout</p>\n<p>We transformed the data</p>\n<p>Harnessing solar power</p>\n"), []);
 });
 
+test("buzzword-copy flags unlock the power of in every form (issue #1106)", () => {
+  const buzz = (src, file = "Hero.tsx") => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>Unlock the power of AI</p>",
+    "<p>Unlock the full power of your data</p>",
+    "<p>Unlocking the power of your team</p>",
+    "<p>It unlocks the power of the cloud.</p>",
+    "<p>We unlocked the power of search.</p>",
+    "<p>Unlocking your full potential</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4, 5, 6]);
+  // The existing phrases keep working.
+  assert.deepStrictEqual(buzz("<p>Unlock your full potential</p>\n<p>Harness the power of AI</p>\n"), [1, 2]);
+  // An ordinary unlock, and the power button, stay quiet.
+  assert.deepStrictEqual(buzz("<p>Unlock the door with your phone</p>\n<p>Unlock the power button</p>\n<p>Unlocking the powerful features</p>\n"), []);
+  // JSX that wraps the phrase across source lines still renders it, and still reports.
+  assert.deepStrictEqual(buzz("<h1>\n  Unlock the\n  power of AI\n</h1>\n"), [2]);
+  assert.deepStrictEqual(buzz("<h1>\n  Unlock the\n  power button\n</h1>\n"), []);
+});
+
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
   // Issue #475: all-in-one in a URL slug, a class name, an i18n key or a CSS
   // selector is an identifier, never copy shown to a user.
@@ -1666,6 +1686,30 @@ test("transition-all flags a JSX transition prop set to all, not a named propert
     '<Box transitionProperty="transform">x</Box>\n',
     "<motion.div transition={{ duration: 0.2 }}>x</motion.div>\n",
     '<Box transition="all-in-one 200ms">x</Box>\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
+test("transition-all flags el.style.transition = \"all ...\" with spaces around the = (issue #1094)", () => {
+  const lines = (src) =>
+    scanSource(src, "menu.js", { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  // Plain JavaScript usually sets the style with a space on each side of =;
+  // the result must not depend on that formatting.
+  for (const src of [
+    'menu.style.transition = "all 0.3s ease";\n',
+    "panel.style.transitionProperty = 'all';\n",
+    'menu.style.transition="all 0.3s ease";\n',
+    'menu.style.transition  =  `all 200ms`;\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  // A named property stays quiet with any spacing.
+  for (const src of [
+    'menu.style.transition = "opacity 0.3s ease";\n',
+    "panel.style.transitionProperty = 'transform';\n",
   ]) {
     assert.deepStrictEqual(lines(src), [], src);
   }
@@ -3512,6 +3556,23 @@ test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not r
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:z-10" />\n'), []);
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:ring-offset-2" />\n'), []);
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-blue-500 focus:cursor-text" />\n'), []);
+});
+
+test("focus-removed treats focus:border-none as a removal, like focus:border-0 (issue #1104)", () => {
+  const lines = (src, file = "Search.tsx") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  const inputs = [
+    '<input className="border-none outline-none focus:border-none focus:outline-none" />',
+    '<input className="focus:outline-none focus:ring-0 focus:border-none" />',
+    '<input className="focus:outline-none sm:focus:border-none" />',
+    '<input className="focus-visible:outline-none focus-visible:border-none" />',
+    '<input className="border-none outline-none focus:border-0 focus:outline-none" />',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(inputs), [1, 2, 3, 4, 5]);
+  // A real replacement next to it still counts.
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-500" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:ring-blue-500" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-blue-500" />\n'), []);
 });
 
 test("focus-removed flags outline: none and outline: 0 in JS/TS files (issue #225)", () => {
