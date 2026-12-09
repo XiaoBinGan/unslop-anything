@@ -7152,7 +7152,9 @@ function main(argv) {
         return 1;
       }
       i++;
-      const ids = value.split(",").filter(Boolean);
+      // A list typed in prose has spaces after the commas; trim them the way the ignore
+      // comment does (issue #1036).
+      const ids = value.split(",").map((v) => v.trim()).filter(Boolean);
       if (!ids.length) {
         console.error("Missing value for --ignore. Pass rule ids separated by commas; see --list-rules.");
         return 1;

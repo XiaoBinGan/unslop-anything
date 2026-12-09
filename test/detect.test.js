@@ -1118,6 +1118,32 @@ test("--fail-on chooses which severity fails the scan", () => {
   }
 });
 
+test("--ignore accepts a list typed with spaces (issue #1036)", () => {
+  const err = console.error;
+  const out = [];
+  console.error = (m) => out.push(m);
+  try {
+    // The slop fixture reports findings (exit 2); ignoring two ids must not fail as an
+    // unknown rule (exit 1).
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--ignore", "safe-area-off, welcome-back"]), 2);
+    assert.deepStrictEqual(out, []);
+  } finally {
+    console.error = err;
+  }
+  // Without the trim, the same list is rejected.
+  const err2 = console.error;
+  let rejected = "";
+  console.error = (m) => {
+    rejected += m;
+  };
+  try {
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--ignore", "  no-such-rule"]), 1);
+    assert.match(rejected, /Unknown rule: no-such-rule/);
+  } finally {
+    console.error = err2;
+  }
+});
+
 test("--ignore errors cleanly when value is missing or followed by another flag", () => {
   const err = console.error;
   let errOut = "";
