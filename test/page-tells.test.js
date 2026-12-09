@@ -73,6 +73,12 @@ test("placeholder-content reads the random avatar services", () => {
   assert.deepStrictEqual(rulesFor('<img src="https://source.unsplash.com/600x400" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://placecage.com/600/400" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://stevensegallery.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://lorem.space/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placebeard.it/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placebear.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://baconmockup.com/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://place.dog/600/400" alt="" />\n'), ["placeholder-content"]);
+  assert.deepStrictEqual(rulesFor('<img src="https://placedog.net/600/400" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://generated.photos/face/1" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://fakestoreapi.com/img/1.jpg" alt="" />\n'), ["placeholder-content"]);
   // A real photo stays quiet.
