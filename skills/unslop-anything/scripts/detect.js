@@ -6929,7 +6929,12 @@ function scan(targets, opts = {}) {
         counted.add(rel);
         filesScanned++;
       }
-      const kind = opts.platform || projectKind(path.dirname(file), kindCache);
+      // A .swift, .kt or .dart file is never a website, whatever the nearest package.json says
+      // (issue #1039). Flutter and Android projects do not describe themselves there at all.
+      const projectPlatform = projectKind(path.dirname(file), kindCache);
+      const fileStack = stackForFile(rel);
+      const nativeFile = fileStack === "swift" || fileStack === "kotlin" || fileStack === "dart";
+      const kind = opts.platform || (projectPlatform === "web" && nativeFile ? "mobile" : projectPlatform);
       for (const finding of scanSource(text, rel, { ignoreRules, kind })) {
         const key = JSON.stringify([finding.file, finding.rule, finding.line, finding.message]);
         if (reported.has(key)) continue;

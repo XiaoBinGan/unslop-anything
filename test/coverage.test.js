@@ -74,6 +74,21 @@ test("test files and test folders are skipped unless --include-tests is given", 
   });
 });
 
+test("a website's package.json does not make native files web (issue #1039)", () => {
+  const files = {
+    "package.json": JSON.stringify({ name: "site", dependencies: { next: "15.0.0", react: "19.0.0", "react-dom": "19.0.0" } }),
+    "android/app/src/main/java/com/example/Home.kt": "package com.example\n\nfun Home() { Icon(painterResource(R.drawable.ic_menu_24), contentDescription = null) }\n",
+    "flutter_app/lib/main.dart": 'import "package:flutter/material.dart";\n\nWidget build(BuildContext c) { return Scaffold(drawer: Drawer()); }\n',
+    "src/App.tsx": 'export default function App() { return <div className="drawer-nav">x</div>; }\n',
+  };
+  withTree(files, (root) => {
+    const found = scan([root]).findings.map((f) => `${path.basename(f.file)}:${f.rule}`).sort();
+    // The phone-only rule runs on the native files; the website keeps its own rules, which is
+    // why App.tsx stays quiet.
+    assert.deepStrictEqual(found, ["Home.kt:drawer-nav", "main.dart:drawer-nav"]);
+  });
+});
+
 test("dependency, build and hidden folders are not scanned", () => {
   const skipped = [
     "node_modules", ".git", "Pods", "build", "dist", ".expo", ".dart_tool", "DerivedData", ".gradle",
