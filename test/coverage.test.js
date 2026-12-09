@@ -74,6 +74,24 @@ test("test files and test folders are skipped unless --include-tests is given", 
   });
 });
 
+test("SwiftPM Tests/ and Xcode's *Tests/ and *UITests/ folders are test folders (issue #1038)", () => {
+  const view = 'import SwiftUI\n\nstruct HomeView: View {\n    var body: some View { Text("Welcome back") }\n}\n';
+  const files = {
+    "Sources/App/HomeView.swift": view,
+    "Tests/AppTests/Fixture.swift": view,
+    "MyAppTests/F.swift": view,
+    "MyAppUITests/Screens/Page.swift": view,
+    // A folder that merely ends in "test" in lowercase is app code.
+    "Contest/C.swift": view,
+  };
+  withTree(files, (root) => {
+    assert.deepStrictEqual(scanned(root, { platform: "mobile" }), [
+      "Contest/C.swift",
+      "Sources/App/HomeView.swift",
+    ]);
+  });
+});
+
 test("dependency, build and hidden folders are not scanned", () => {
   const skipped = [
     "node_modules", ".git", "Pods", "build", "dist", ".expo", ".dart_tool", "DerivedData", ".gradle",
