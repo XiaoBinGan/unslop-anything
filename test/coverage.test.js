@@ -211,12 +211,23 @@ test("findings are sorted by severity, then file, then line", () => {
   });
 });
 
+test("the text report counts one finding and one file in the singular (issue #1035)", () => {
+  withTree({ "ErrorView.swift": 'import SwiftUI\n\nstruct ErrorView: View {\n    var body: some View { Text("Something went wrong") }\n}\n' }, (root) => {
+    const dirty = run([path.join(root, "ErrorView.swift"), "--platform", "mobile"]);
+    assert.strictEqual(dirty.out.split("\n")[0], "1 finding in 1 file of 1 file (1 noticeable)");
+  });
+  withTree({ "CleanView.swift": "import SwiftUI\n\nstruct CleanView: View {\n    var body: some View { EmptyView() }\n}\n" }, (root) => {
+    const clean = run([path.join(root, "CleanView.swift"), "--platform", "mobile"]);
+    assert.strictEqual(clean.out.split("\n")[0], "Dr. Unslopovich found nothing in 1 file. Suspicious, but fine.");
+  });
+});
+
 test("the text report lists files in order with the counts of each severity", () => {
   withTree({ "B.tsx": 'const c = "Oops";\n', "A.tsx": 'const x = <div className="transition-all" />;\nconst a = "Oops";\n' }, (root) => {
     const { code, out } = run([root, "--platform", "universal"], { cwd: root });
     assert.strictEqual(code, 2);
     const lines = out.split("\n");
-    assert.strictEqual(lines[0], "3 findings in 2 of 2 files (2 noticeable, 1 minor)");
+    assert.strictEqual(lines[0], "3 findings in 2 files of 2 files (2 noticeable, 1 minor)");
     const order = [...new Set(lines.filter((l) => /^[AB]\.tsx:\d+ /.test(l)).map((l) => l.split(":")[0]))];
     assert.deepStrictEqual(order, ["A.tsx", "B.tsx"]);
     assert.match(out, /^A\.tsx:1 +minor +transition-all +\S/m);
@@ -956,7 +967,7 @@ test("the text report of a clean scan and the machine-readable outputs keep thei
   withTree({ "A.ts": "const a = 1;\n", "B.ts": OOPS }, (root) => {
     const clean = run([path.join(root, "A.ts"), "--platform", "universal"]);
     assert.strictEqual(clean.code, 0);
-    assert.strictEqual(clean.out.split("\n")[0], "Dr. Unslopovich found nothing in 1 files. Suspicious, but fine.");
+    assert.strictEqual(clean.out.split("\n")[0], "Dr. Unslopovich found nothing in 1 file. Suspicious, but fine.");
     assert.ok(clean.out.includes("Static checks only."));
     const dirty = run([path.join(root, "B.ts"), "--platform", "universal"], { cwd: root });
     const rule = rules.find((r) => r.id === "oops-error");
