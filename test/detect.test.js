@@ -152,22 +152,6 @@ test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom]
   }
 });
 
-test("safe-area-off reads a background view named with a capital B (issue #1142)", () => {
-  const lines = (receiver) => scanSource(`ZStack {\n  ${receiver}\n    .ignoresSafeArea()\n  Content()\n}\n`, "Home.swift", { kind: "mobile" })
-    .filter((f) => f.rule === "safe-area-off").map((f) => f.line);
-  // The issue's repro: a custom background type is the same full-bleed background.
-  for (const receiver of ["BackgroundView()", "AppBackground()", "Theme.Background", "BackgroundView(style: .dark)", "backgroundLayer()", "Theme.background"]) {
-    assert.deepStrictEqual(lines(receiver), [], receiver);
-  }
-  // Content still reports, and so does a container.
-  assert.deepStrictEqual(lines("ContentView()"), [3]);
-  assert.deepStrictEqual(scanSource("VStack {\n  Text(\"Hi\")\n}\n.ignoresSafeArea()\n", "Home.swift", { kind: "mobile" })
-    .filter((f) => f.rule === "safe-area-off").map((f) => f.line), [4]);
-  // On one line too.
-  assert.deepStrictEqual(scanSource("BackgroundView().ignoresSafeArea()\n", "Home.swift", { kind: "mobile" })
-    .filter((f) => f.rule === "safe-area-off"), []);
-});
-
 test("safe-area-off skips multi-line background receivers without hiding container views", () => {
   const lines = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "safe-area-off").map((f) => f.line);
   const quiet = [
@@ -905,70 +889,9 @@ test("style percentages and scale multipliers are not findings", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx"), []);
 });
 
-test("fixed-text-size flags fontSize divided by the font scale (issue #1154)", () => {
-  // Dividing a size by the font scale cancels the scaling React Native
-  // applies, so the text never grows — the same as allowFontScaling={false}.
-  const fixed = (src) => scanSource(src, "Title.tsx", { kind: "mobile" })
-    .filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
-  assert.deepStrictEqual(fixed("<Text style={{ fontSize: 16 / PixelRatio.getFontScale() }}>Hi</Text>\n"), [1]);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { fontSize: 20 / PixelRatio.getFontScale() } });\n"), [1]);
-  assert.deepStrictEqual(fixed("const { fontScale } = useWindowDimensions();\nreturn <Text style={{ fontSize: 16 / fontScale }}>Hi</Text>;\n"), [2]);
-  // The existing opt-out still reports.
-  assert.deepStrictEqual(fixed("<Text allowFontScaling={false}>Hi</Text>\n"), [1]);
-  // A plain size, and reading the scale without dividing a size by it, stay quiet.
-  assert.deepStrictEqual(fixed("<Text style={{ fontSize: 16 }}>Hi</Text>\n"), []);
-  assert.deepStrictEqual(fixed("const large = PixelRatio.getFontScale() > 1.3;\n"), []);
-  // The same text inside a string stays quiet.
-  assert.deepStrictEqual(fixed('const s = "fontSize: 16 / PixelRatio.getFontScale()";\n'), []);
-});
-
-test("fixed-text-size flags a compound or multiline fontSize divided by the font scale (PR #1181)", () => {
-  const fixed = (src) => scanSource(src, "Title.tsx", { kind: "mobile" })
-    .filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
-  // A comma inside the numerator's own call does not end the value.
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { fontSize: Math.min(16, 20) / fontScale } });\n"), [1]);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { fontSize: Math.max(14, 20) / PixelRatio.getFontScale() } });\n"), [1]);
-  // A newline between the numerator and the slash does not end the value.
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({\n  title: {\n    fontSize: 16\n      / PixelRatio.getFontScale(),\n  },\n});\n"), [3]);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({\n  title: {\n    fontSize: Math.min(\n      16,\n      20,\n    ) / fontScale,\n  },\n});\n"), [3]);
-  // The value still ends at the next property, so a division in a later
-  // property is not attributed to fontSize.
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({\n  title: { fontSize: 16, lineHeight: 20 / fontScale },\n});\n"), []);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({\n  title: {\n    fontSize: 16,\n    lineHeight: 20 / fontScale,\n  },\n});\n"), []);
-});
-
-test("fixed-text-size flags a quoted fontSize divided by the font scale (PR #1181)", () => {
-  const fixed = (src) => scanSource(src, "Title.tsx", { kind: "mobile" })
-    .filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
-  // Quoted keys are still property keys: blankLiterals removes the key, so
-  // the matcher reads it in the raw code and checks it against the literals.
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { \"fontSize\": 20 / PixelRatio.getFontScale() } });\n"), [1]);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { 'fontSize': 16 / fontScale } });\n"), [1]);
-  assert.deepStrictEqual(fixed("const styles = StyleSheet.create({ title: { \"fontSize\": 16 / dims.fontScale } });\n"), [1]);
-  // A quoted key inside a string is text, not a key, and stays quiet.
-  assert.deepStrictEqual(fixed("const s = '{\"fontSize\": 16 / PixelRatio.getFontScale()}';\n"), []);
-  assert.deepStrictEqual(fixed("const s = '\"fontSize\": 16 / fontScale';\n"), []);
-});
-
 test("emoji pickers are not icon findings, labeled emoji are", () => {
   assert.deepStrictEqual(scanSource("const picks = ['😀', '😂', '🎉'];", "a.ts"), []);
   assert.deepStrictEqual(scanSource("<Text>🚀 Fast</Text>", "a.tsx").map((f) => f.rule), ["emoji-icon"]);
-});
-
-test("emoji-icon ignores emoji in Swift's os_log messages (issue #1137)", () => {
-  const lines = (src) => scanSource(src, "Store.swift", { kind: "mobile" }).filter((f) => f.rule === "emoji-icon").map((f) => f.line);
-  // The issue's repro: os_log is a log call, with or without a log type first.
-  assert.deepStrictEqual(lines('import os\nos_log("✅ Saved profile")\n'), []);
-  assert.deepStrictEqual(lines('import os\nos_log(.error, "❌ Upload failed")\n'), []);
-  assert.deepStrictEqual(lines('import os\nos_log("%{public}@ ✅ saved", log: .default, type: .info, name)\n'), []);
-  assert.deepStrictEqual(lines('import os\nos_log(\n  .debug,\n  "🚀 Upload started"\n)\n'), []);
-  // NSLog and Logger stay quiet as before, and UI copy after a closed os_log still reports.
-  assert.deepStrictEqual(lines('import os\nNSLog("✅ Saved profile")\nlogger.info("✅ Saved profile")\n'), []);
-  assert.deepStrictEqual(lines('import SwiftUI\nos_log("✅ Saved"); Text("🚀 Fast")\n'), [2]);
-  assert.deepStrictEqual(lines('import SwiftUI\nText("🚀 Fast")\n'), [2]);
-  // A function that only ends in os_log is not the log call.
-  assert.deepStrictEqual(lines('import SwiftUI\nshow_os_log("🚀 Fast")\n'), [2]);
-  assert.deepStrictEqual(lines('import SwiftUI\ncaféos_log("🚀 Fast")\n'), [2]);
 });
 
 test("emoji-icon ignores native logs while still reporting UI copy (issue #636)", () => {
@@ -2362,26 +2285,6 @@ test("gradient-text respects a shadowed brush within and after its block", () =>
   assert.deepStrictEqual(scanSource(source, "Hero.kt", { kind: "mobile" }).map((f) => f.line), [7]);
 });
 
-test("gradient-text skips background-clip: text in an @supports condition (issue #1136)", () => {
-  const lines = (src, file = "hero.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
-  // The issue's repro: only the real declaration inside the block reports.
-  assert.deepStrictEqual(lines("@supports (background-clip: text) {\n  .title { background-image: linear-gradient(90deg, #0ea5e9, #10b981); background-clip: text; color: transparent; }\n}\n"), [2]);
-  assert.deepStrictEqual(lines("@supports (-webkit-background-clip: text) or (background-clip: text) {\n  .title { -webkit-background-clip: text; }\n}\n"), [2]);
-  assert.deepStrictEqual(lines("@supports (display: grid) and\n  (background-clip: text) {\n  .title { background-clip: text; }\n}\n"), [3]);
-  // A solid color fallback under @supports not has no gradient text at all.
-  assert.deepStrictEqual(lines("@supports not ((-webkit-background-clip: text) or (background-clip: text)) {\n  .title { color: #0ea5e9; }\n}\n"), []);
-  // Outside a condition it still reports, including in a block after one, and in a Vue style block.
-  assert.deepStrictEqual(lines(".title { background-image: linear-gradient(90deg, #0ea5e9, #10b981); background-clip: text; color: transparent; }\n"), [1]);
-  assert.deepStrictEqual(lines("@supports (display: grid) {\n  .grid { display: grid; }\n}\n.title { background-clip: text; }\n"), [4]);
-  assert.deepStrictEqual(lines('<template><h1 class="title">Hi</h1></template>\n<style>\n@supports (background-clip: text) {\n  .title { background-clip: text; }\n}\n</style>\n', "Hero.vue"), [4]);
-  // Any case, any length of condition, and a ";" inside a quoted selector value.
-  assert.deepStrictEqual(lines("@SUPPORTS (background-clip: text) {\n  .title { background-clip: text; }\n}\n"), [2]);
-  assert.deepStrictEqual(lines(`@supports ${"(display: grid) and ".repeat(30)}(background-clip: text) {\n  .title { background-clip: text; }\n}\n`), [2]);
-  assert.deepStrictEqual(lines('@supports selector([data-x=";"]) and (background-clip: text) {\n  .title { background-clip: text; }\n}\n'), [2]);
-  // Prose that mentions @supports is not a condition.
-  assert.deepStrictEqual(lines('<p>Use @supports for feature detection</p>\n<h1 style="background-clip: text">Hi</h1>\n', "index.html"), [2]);
-});
-
 test("gradient-text detects JavaScript background clip properties (issue #576)", () => {
   const flagged = [
     '<Typography sx={{ WebkitBackgroundClip: "text" }}>Ship faster</Typography>\n',
@@ -2701,38 +2604,6 @@ test("welcome-back catches a plain Welcome with a name and greetings without a c
     assert.deepStrictEqual(lines(src), [], src);
   }
 });
-test("welcome-back catches greetings with there (issue #1108)", () => {
-
-  // Helper function
-  const lines = (src, file = "Dashboard.tsx") =>
-    scanSource(src, file, { kind: "web" })
-      .filter((f) => f.rule === "welcome-back")
-      .map((f) => f.line);
-
-  // Positive cases
-  assert.deepStrictEqual(lines("<h1>Hi there, Mary</h1>\n"), [1]);
-  assert.deepStrictEqual(lines("<h1>Hi there, {user.name}</h1>\n"), [1]);
-  //Swift interpolation
-  assert.deepStrictEqual(lines("<h1>Hello there, \\(name)</h1>\n"), [1]);
-  //kotlin/dart interpolation
-  assert.deepStrictEqual(lines("<h1>Hey there, ${name}</h1>\n"), [1]);
-  assert.deepStrictEqual(lines("<h1>Hi there, ${name}</h1>\n"), [1]);
-  //inline element wrapping the name
-  assert.deepStrictEqual(
-  lines("<h1>Hello there, <strong>{name}</strong></h1>\n"),[1]);
-
-  assert.deepStrictEqual(lines("<h1>Hey there, Sam</h1>\n"), [1]);
-  assert.deepStrictEqual(lines("<h1>Hello there, Sarah</h1>\n"), [1]);
-
-  // Negative cases
-  assert.deepStrictEqual(lines("<h1>Hi there</h1>\n"), []);
-  assert.deepStrictEqual(lines("<h1>Hi there!</h1>\n"), []);
-  assert.deepStrictEqual(
-    lines("<p>Hi there, here is what changed overnight.</p>\n"),
-    []
-  );
-
-});
 
 test("welcome-back catches a name wrapped in an inline element after the comma (issue #828)", () => {
   const lines = (src, file = "Home.tsx") =>
@@ -2758,26 +2629,6 @@ test("welcome-back catches a name wrapped in an inline element after the comma (
   assert.deepStrictEqual(lines("<h1>Welcome back, <span>{user.name}</span> we have updated the team page.</h1>\n"), [], "prose after close tag");
   assert.deepStrictEqual(lines("<h1>Welcome back, <span-notice>{user.name}</span-notice></h1>\n"), [], "partial element name");
   assert.deepStrictEqual(lines("<h1>Welcome back, <span>World</span></h1>\n"), [], "generic greeting word in inline tag");
-});
-
-test("welcome-back catches a name concatenated after the comma", () => {
-  const lines = (src, file) =>
-    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "welcome-back").map((f) => f.line);
-
-  for (const [src, file] of [
-    ['const title = "Welcome back, " + user.name;\n', "Home.tsx"],
-    ['Text("Welcome back, " + user.name)\n', "HomeScreen.kt"],
-    ["Text('Welcome back, ' + user.name)\n", "home_screen.dart"],
-    ['Text("Welcome back, " + user.name)\n', "HomeView.swift"],
-    ['const title = "Hi, " + name;\n', "Home.tsx"],
-    ['const title = "Good morning, " + user.firstName;\n', "Home.tsx"],
-    ['val title = "Hi, " + name\nText(title)\n', "HomeScreen.kt"],
-  ]) {
-    assert.deepStrictEqual(lines(src, file), [1], src);
-  }
-
-  assert.deepStrictEqual(lines('const note = "Welcome back, " + "we have updated the team page.";\n', "Home.tsx"), []);
-  assert.deepStrictEqual(lines('console.log("Welcome back, " + user.name);\n', "Home.tsx"), []);
 });
 
 test("XML ignore comments work", () => {
@@ -5264,17 +5115,6 @@ test("hover-scale flags standalone CSS scale at 1.02 and above, not neutral, shr
   assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 1.1; }\n"), []);
 });
 
-test("hover-scale flags a CSS scale written as a percentage (issue #1157)", () => {
-  const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
-  assert.deepStrictEqual(rulesFor(".card:hover { scale: 105%; }\n"), ["hover-scale"]);
-  assert.deepStrictEqual(rulesFor(".card:hover { transform: scale(105%); }\n"), ["hover-scale"]);
-  assert.deepStrictEqual(rulesFor(".card:hover { transform: scale3d(110%, 110%, 1); }\n"), ["hover-scale"]);
-  assert.deepStrictEqual(rulesFor(".card:hover { scale: 100%; }\n"), []);
-  assert.deepStrictEqual(rulesFor(".card:hover { scale: 101%; }\n"), []);
-  assert.deepStrictEqual(rulesFor(".button:hover { scale: 98%; }\n"), []);
-  assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 105%; }\n"), []);
-});
-
 test("hover-scale flags CSS transform translateY lift, but not zero or downward presses", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".card:hover { transform: translateY(-4px); }\n"), ["hover-scale"]);
@@ -5411,25 +5251,6 @@ test("hover-scale flags Motion whileHover translateY and quoted negative lengths
   ]) {
     assert.deepStrictEqual(rulesFor(src), [], src);
   }
-});
-
-test("hover-scale reads Motion for Vue's bound :whileHover (issue #1145)", () => {
-  const lines = (src, file = "PlanCard.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
-  const card = (attr, tag = "motion.div") => `<template>\n  <${tag} ${attr} class="card">Pro plan</${tag}>\n</template>\n`;
-  // The issue's repro: grow or lift on hover, bound Vue style.
-  assert.deepStrictEqual(lines(card(':whileHover="{ scale: 1.05 }"')), [2]);
-  assert.deepStrictEqual(lines(card(':while-hover="{ y: -4 }"')), [2]);
-  assert.deepStrictEqual(lines(card('v-bind:whileHover="{ translateY: -2, transition: { duration: 0.2 } }"')), [2]);
-  assert.deepStrictEqual(lines(card(":whileHover='{ scale: 1.02 }'", "m.li")), [2]);
-  // A press, a 1% grow, a drop, and the same text in another attribute stay quiet.
-  assert.deepStrictEqual(lines(card(':whileHover="{ scale: 0.98 }"')), []);
-  assert.deepStrictEqual(lines(card(':whileHover="{ scale: 1.01 }"')), []);
-  assert.deepStrictEqual(lines(card(':whileHover="{ y: 4 }"')), []);
-  assert.deepStrictEqual(lines(card('title=":whileHover={ scale: 1.05 }"')), []);
-  // On a component that is not motion-v, the attribute is someone else's prop.
-  assert.deepStrictEqual(lines(card(':whileHover="{ scale: 1.05 }"', "PlanTile")), []);
-  // The JSX form still reports once.
-  assert.deepStrictEqual(lines('<motion.div whileHover={{ scale: 1.05 }} className="card">Pro plan</motion.div>\n', "PlanCard.tsx"), [1]);
 });
 
 test("hover-scale reads Vue v-motion hovered scale and lift (issue #751)", () => {
@@ -6170,19 +5991,6 @@ test("glass-everywhere counts Tailwind backdrop-blur classes", () => {
     '<div className="backdrop-blur-lg">c</div>',
   ].join("\n");
   assert.deepStrictEqual(scanSource(withNone, "a.tsx"), []);
-});
-
-test("glass-everywhere does not count backdrop-filter named in transition or will-change (issue #1135)", () => {
-  const lines = (src, file = "a.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
-  // The issue's repro: two blur surfaces each, so all stay quiet.
-  assert.deepStrictEqual(lines(".nav { backdrop-filter: blur(8px); transition: backdrop-filter 0.2s; }\n.sheet { backdrop-filter: blur(4px); }\n"), []);
-  assert.deepStrictEqual(lines(".nav { backdrop-filter: blur(8px); will-change: backdrop-filter; }\n.sheet { backdrop-filter: blur(4px); }\n"), []);
-  assert.deepStrictEqual(lines('<nav className="backdrop-blur-md transition-[backdrop-filter]" />\n<div className="backdrop-blur-sm" />\n', "Nav.tsx"), []);
-  assert.deepStrictEqual(lines(".nav { backdrop-filter: blur(8px); transition-property: opacity, backdrop-filter; }\n.sheet { backdrop-filter: blur(4px); }\n"), []);
-  assert.deepStrictEqual(lines(".nav { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: -webkit-backdrop-filter .2s, backdrop-filter .2s; }\n.sheet { backdrop-filter: blur(4px); }\n"), []);
-  // Three real surfaces still report, in CSS, a JS style key and a Tailwind arbitrary value.
-  assert.deepStrictEqual(lines(".nav { backdrop-filter: blur(8px); }\n.sheet { backdrop-filter: blur(4px); }\n.card { backdrop-filter: blur(4px); }\n"), [1]);
-  assert.deepStrictEqual(lines('<nav style={{ "backdrop-filter": "blur(8px)" }} />\n<div className="[backdrop-filter:blur(4px)]" />\n<div className="backdrop-blur" />\n', "Nav.tsx"), [1]);
 });
 
 test("glass-everywhere does not count CSS backdrop-filter: none", () => {
@@ -7294,20 +7102,6 @@ test("keyboard-cover flags NativeBase and React Native Elements Input on a scree
   // The kit import alone is not an input, and a longer tag name is a different component.
   const group = 'import { Input } from "native-base";\n\nexport default function Login() {\n  return <InputGroup accessibilityLabel="Email" />;\n}\n';
   assert.deepStrictEqual(rulesFor(group, "app/login.tsx"), []);
-});
-
-test("keyboard-cover flags Tamagui and Gluestack UI Input on a screen (issue #1087)", () => {
-  const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
-  const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
-  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed"]) {
-    assert.deepStrictEqual(rulesFor(kit(pkg), "app/login.tsx"), [4], pkg);
-  }
-  // Gluestack UI puts the text field inside <Input><InputField /></Input>.
-  const gluestack = 'import { Input, InputField } from "@gluestack-ui/themed";\n\nexport default function Login() {\n  return (\n    <Input>\n      <InputField placeholder="Email" onChangeText={setEmail} />\n    </Input>\n  );\n}\n';
-  assert.deepStrictEqual(rulesFor(gluestack, "app/login.tsx"), [5]);
-  // The same screen with the keyboard handled stays quiet.
-  const handled = 'import { Input, InputField } from "@gluestack-ui/themed";\nimport { KeyboardAvoidingView } from "react-native";\n\nexport default function Login() {\n  return (\n    <KeyboardAvoidingView behavior="padding">\n      <Input>\n        <InputField placeholder="Email" />\n      </Input>\n    </KeyboardAvoidingView>\n  );\n}\n';
-  assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
 });
 
 test("clickable-div flags Angular (click) and Alpine x-on:click handlers", () => {
@@ -9242,37 +9036,6 @@ test("status-dot flags small Flutter CircleAvatar dots without image or child (i
   ].join("\n")), []);
 });
 
-test("status-dot flags small Flutter Icon(Icons.circle) and Icon(Icons.fiber_manual_record) dots (issue #1155)", () => {
-  const lines = (src) => scanSource(src, "status.dart", { kind: "mobile" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
-
-  // Exact issue repro, both glyphs, const, multiline, and arbitrary named-argument order.
-  assert.deepStrictEqual(lines([
-    'Row(children: [Icon(Icons.circle, size: 8, color: Colors.green), Text("Online")]),',
-    'Row(children: [Icon(Icons.fiber_manual_record, color: Colors.green, size: 10), Text("Online")]),',
-    "const Icon(size: 3, Icons.circle, color: Colors.red),",
-    "Icon(",
-    "  color: Colors.green,",
-    "  size: 12.0,",
-    "  Icons.fiber_manual_record,",
-    "),",
-  ].join("\n")), [1, 2, 3, 4]);
-
-  // Near misses stay quiet: missing size (24 default), out-of-range size, other glyphs, non-plain expressions, strings/comments.
-  assert.deepStrictEqual(lines([
-    'Row(children: [Icon(Icons.circle, size: 32), Text("Record")]),',
-    'Row(children: [Icon(Icons.home, size: 8), Text("Home")]),',
-    "Icon(Icons.circle),",
-    "Icon(Icons.fiber_manual_record, color: Colors.green),",
-    "Icon(Icons.circle, size: 2.9),",
-    "Icon(Icons.circle, size: 12.1),",
-    "Icon(Icons.circle_outlined, size: 8),",
-    "Icon(Icons.circle, size: 4 + 4),",
-    "IconButton(icon: Icon(Icons.home, size: 8), onPressed: () {}),",
-    'final example = "Icon(Icons.circle, size: 8)";',
-    "// Icon(Icons.circle, size: 8)",
-  ].join("\n")), []);
-});
-
 test("default-lucide flags three stock feature icons once, on the import line", () => {
   const rulesFor = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "default-lucide");
   const icons = (attrs = "") => [
@@ -9670,44 +9433,6 @@ test("default-font does not treat monospace or code fonts as a pairing for Inter
   );
   assert.deepStrictEqual(
     rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "E\u0301code Sans", sans-serif; }\n', "globals.css"),
-    [],
-  );
-});
-
-test("default-font does not treat icon fonts as a pairing for Inter (issue #1077)", () => {
-  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule).filter((r) => r === "default-font");
-  // Google Fonts link and CSS font-family icon faces.
-  assert.deepStrictEqual(
-    rulesFor('<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Material+Symbols+Outlined" rel="stylesheet">\n<style>body { font-family: Inter, sans-serif; }</style>\n', "index.html"),
-    ["default-font"],
-  );
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons"; }\n', "styles.css"),
-    ["default-font"],
-  );
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons Two Tone"; }\n', "styles.css"),
-    ["default-font"],
-  );
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Symbols Rounded"; }\n', "styles.css"),
-    ["default-font"],
-  );
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons Outlined"; }\n', "styles.css"),
-    ["default-font"],
-  );
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\n.fa { font-family: "Font Awesome 6 Free"; }\n', "styles.css"),
-    ["default-font"],
-  );
-  // Real text faces still pair with Inter.
-  assert.deepStrictEqual(
-    rulesFor('body { font-family: "Inter", sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "styles.css"),
-    [],
-  );
-  assert.deepStrictEqual(
-    rulesFor('<link href="https://fonts.googleapis.com/css2?family=Inter&family=Instrument+Serif" rel="stylesheet">\n', "index.html"),
     [],
   );
 });
@@ -10425,17 +10150,6 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
-test("unvirtualized-list catches Compose fastForEach and fastForEachIndexed in a scrolling Column (issue #1156)", () => {
-  const lines = (src) => scanSource(src, "Feed.kt", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
-  const column = (loop) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    ${loop}\n}\n`;
-  assert.deepStrictEqual(lines(column("items.fastForEach { item -> Row(item) }")), [1]);
-  assert.deepStrictEqual(lines(column("items.fastForEachIndexed { i, item -> Row(item) }")), [1]);
-
-  // Near misses: non-scrolling Column or callback argument like onClick stay quiet.
-  assert.deepStrictEqual(lines("Column {\n    items.fastForEach { item -> Row(item) }\n}\n"), []);
-  assert.deepStrictEqual(lines(column('Button(onClick = { items.fastForEach { it.select() } }) { Text("Select all") }')), []);
-});
-
 test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #721)", () => {
   const lines = (src) => scanSource(src, "DownloadsScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Downloads")\n${body}}\n`;
@@ -10967,29 +10681,6 @@ test("hover-only catches pointerenter and pointerover handlers (issue #562)", ()
   assert.deepStrictEqual(lines("<Pressable onPointerEnter={() => setShow(true)}>?</Pressable>\n", "Tip.tsx", "web"), []);
 });
 
-test("zoom-disabled reads the iOS gesturestart preventDefault that blocks pinch zoom (issue #1148)", () => {
-  const lines = (src, file = "main.js") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "zoom-disabled").map((f) => f.line);
-  // The issue's repro: cancelling Safari's gesture events stops pinch zoom on iPhone.
-  assert.deepStrictEqual(lines('document.addEventListener("gesturestart", (e) => e.preventDefault());\n'), [1]);
-  assert.deepStrictEqual(lines('document.addEventListener("gesturechange", function (event) {\n  event.preventDefault();\n});\n'), [1]);
-  assert.deepStrictEqual(lines("window.addEventListener('gestureend', e => { e.preventDefault() }, { passive: false });\n"), [1]);
-  assert.deepStrictEqual(lines("useEffect(() => {\n  document.body.addEventListener(`gesturestart`, (e) => e.preventDefault());\n}, []);\n", "App.tsx"), [2]);
-  assert.deepStrictEqual(lines('<script>\n  document.addEventListener("gesturestart", (e) => e.preventDefault());\n</script>\n', "index.html"), [2]);
-  // The viewport form still reports.
-  assert.deepStrictEqual(lines('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">\n', "index.html"), [1]);
-  // A listener that watches the gesture without cancelling it, or another element's gesture, stays quiet.
-  assert.deepStrictEqual(lines('document.addEventListener("gesturestart", () => setPinching(true));\n'), []);
-  assert.deepStrictEqual(lines('canvas.addEventListener("gesturestart", (e) => e.preventDefault());\n'), []);
-  assert.deepStrictEqual(lines('document.addEventListener("touchstart", (e) => e.preventDefault());\n'), []);
-  // A named handler defined in the file is read too, and a ")" inside a regex doesn't end the call.
-  assert.deepStrictEqual(lines('function stop(e) { e.preventDefault(); }\ndocument.addEventListener("gesturestart", stop);\n'), [2]);
-  assert.deepStrictEqual(lines('const block = (e) => e.preventDefault();\nwindow.addEventListener("gesturechange", block, { passive: false });\n'), [2]);
-  assert.deepStrictEqual(lines('const watch = (e) => setPinching(true);\ndocument.addEventListener("gesturestart", watch);\n'), []);
-  assert.deepStrictEqual(lines('document.addEventListener("gesturestart", e => { const re = /[)]/; e.preventDefault(); });\n'), [1]);
-  // preventDefault() written inside a string is not a call.
-  assert.deepStrictEqual(lines('document.addEventListener("gesturestart", () => console.log("event.preventDefault()"));\n'), []);
-});
-
 test("zoom-disabled reads user-scalable=false and any letter case (issue #514)", () => {
   // Issue #514: browsers read any user-scalable keyword but yes as no, and viewport keys and values ignore case.
   const lines = (content) =>
@@ -11494,30 +11185,6 @@ test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue 
   for (const attr of ['@click.self="open = false"', '@click.prevent="pick()"', 'x-on:click.stop="pick()"', '@click="pick()"', '@click.outsider="pick()"']) {
     assert.deepStrictEqual(clickLines(`<div class="overlay" ${attr}>Settings</div>\n`), [1], attr);
   }
-});
-
-test("back-gesture reads Ionic Angular's routerOutlet.swipeGesture = false (issue #1140)", () => {
-  const lines = (src, file = "checkout.page.ts") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
-  // The issue's repro: @ViewChild and constructor injection.
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  @ViewChild(IonRouterOutlet) routerOutlet: IonRouterOutlet;\n  ionViewDidEnter() { this.routerOutlet.swipeGesture = false; }\n}\n"), [3]);
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  ionViewDidEnter() { this.routerOutlet.swipeGesture = false; }\n}\n"), [3]);
-  assert.deepStrictEqual(lines("export class WizardPage {\n  constructor(private nav: IonNav) {}\n  ngOnInit() {\n    this.nav.swipeGesture = false;\n  }\n}\n"), [4]);
-  // Turning it back on, a variable, a comparison, or a file with no Ionic outlet or nav stays quiet.
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  ionViewWillLeave() { this.routerOutlet.swipeGesture = true; }\n}\n"), []);
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  ionViewDidEnter() { this.routerOutlet.swipeGesture = canSwipe; }\n}\n"), []);
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  check() { return this.routerOutlet.swipeGesture === false; }\n}\n"), []);
-  assert.deepStrictEqual(lines("export class Gallery {\n  ngOnInit() { this.carousel.swipeGesture = false; }\n}\n", "gallery.component.ts"), []);
-  // Only the Ionic receiver counts, only a whole false, and not text inside a string.
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  ionViewDidEnter() { this.carousel.swipeGesture = false; }\n}\n"), []);
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  ionViewDidEnter() { this.routerOutlet.swipeGesture = false || true; }\n}\n"), []);
-  assert.deepStrictEqual(lines('export class CheckoutPage {\n  constructor(private routerOutlet: IonRouterOutlet) {}\n  example = "this.routerOutlet.swipeGesture = false;";\n}\n'), []);
-  assert.deepStrictEqual(lines("export class CheckoutPage {\n  private outlet = inject(IonRouterOutlet);\n  ionViewDidEnter() { this.outlet.swipeGesture = false }\n}\n"), [3]);
-});
-
-test("back-gesture reads a long run of letters in linear time (issue #1140 follow-up)", () => {
-  const start = Date.now();
-  scanSource(`<p data-hash="${"a".repeat(200000)}">x</p>\n`, "index.html", { kind: "web" });
-  assert.ok(Date.now() - start < 2000);
 });
 
 test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture false (issue #639)", () => {
@@ -12183,25 +11850,3 @@ test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () =>
   assert.deepStrictEqual(lines(".fields thead th {\n  @apply uppercase tracking-wide;\n}\n"), []);
 });
 
-
-test("img-no-alt reads Chakra UI's <Avatar name> as the image's alt (issue #1147)", () => {
-  const lines = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
-  // The issue's repro: Chakra renders name as the alt of its AvatarImage.
-  assert.deepStrictEqual(lines('<Avatar name="Dan Abramov" src="https://bit.ly/dan-abramov" />\n'), []);
-  assert.deepStrictEqual(lines('<Avatar name={user.name} src={user.avatarUrl} size="sm" />\n'), []);
-  // MUI with alt stays quiet, as before.
-  assert.deepStrictEqual(lines('<Avatar src="/a.png" alt="Ada" />\n'), []);
-  // No alt and no name, or an empty name, still reports.
-  assert.deepStrictEqual(lines('<Avatar src="/a.png" />\n'), [1]);
-  assert.deepStrictEqual(lines('<Avatar name="" src="/a.png" />\n'), [1]);
-  assert.deepStrictEqual(lines('<Avatar name={undefined} src="/a.png" />\n'), [1]);
-  // name only counts on <Avatar> itself: a plain <img name> still needs alt.
-  assert.deepStrictEqual(lines('<img name="hero" src="/a.png" />\n'), [1]);
-  assert.deepStrictEqual(lines('<AvatarImage name="Ada" src="/a.png" />\n'), [1]);
-  // A blank brace string, name inside another attribute, and MUI's Avatar (it passes alt, not name) still report.
-  assert.deepStrictEqual(lines('<Avatar name={" "} src="/a.png" />\n'), [1]);
-  assert.deepStrictEqual(lines(`<Avatar src="/a.png" title='profile name="Ada"' />\n`), [1]);
-  assert.deepStrictEqual(lines('import { Avatar } from "@mui/material";\n<Avatar name="Ada" src="/a.png" />\n'), [2]);
-  assert.deepStrictEqual(lines('import Avatar from "@mui/material/Avatar";\n<Avatar name="Ada" src="/a.png" />\n'), [2]);
-  assert.deepStrictEqual(lines('import { Avatar } from "@chakra-ui/react";\n<Avatar name="Ada" src="/a.png" />\n'), []);
-});

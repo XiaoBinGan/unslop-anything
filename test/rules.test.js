@@ -436,6 +436,26 @@ test("nested cards after a triple-quoted string with quotes and braces inside ar
   assert.deepStrictEqual(linesFor("nested-cards", "var s = '''say '}';''';\nCard(child: Card(child: Text(s)));\n", "a.dart"), [2]);
 });
 
+test("entrance-everywhere reads Moti's from and translateY (#1160)", () => {
+  const three = (t) => [1, 2, 3].map((n) => t.replace("N", n)).join("\n") + "\n";
+  const rule = (src) => linesFor("entrance-everywhere", src, "HomeScreen.tsx");
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 0, translateY: 24 }} animate={{ opacity: 1, translateY: 0 }}>N</MotiView>")), [1]);
+  // No animate target, or an already-visible start, is not an entrance.
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 0, translateY: 24 }}>N</MotiView>")), []);
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 1 }} animate={{ opacity: 1 }}>N</MotiView>")), []);
+  // animate has to belong to the Moti tag itself, not to a child or a quoted value.
+  assert.deepStrictEqual(rule(three('<MotiView from={{ opacity: 0, translateY: 24 }}><Child animate={{ x: 1 }}>N</Child></MotiView>')), []);
+  assert.deepStrictEqual(rule(three('<MotiView from={{ opacity: 0, translateY: 24 }} title="animate={{ x: 1 }}">N</MotiView>')), []);
+  assert.deepStrictEqual(rule(three("<MotiView animate={{ opacity: 1 }}>N</MotiView>")), []);
+  // Markup written inside a string literal is not a component.
+  assert.deepStrictEqual(rule(three("const a = '<MotiView from={{ opacity: 0, translateY: 24 }} animate={{ opacity: 1 }}>x</MotiView>';")), []);
+  // translateX counts the same way in a Motion initial.
+  assert.deepStrictEqual(
+    linesFor("entrance-everywhere", three('<motion.section initial={{ opacity: 0, translateX: -24 }} whileInView={{ opacity: 1, translateX: 0 }}>N</motion.section>'), "Landing.tsx"),
+    [1],
+  );
+});
+
 test("unverified-claim reads each of many star runs in one file the same as on its own (#617)", () => {
   const src = [
     "<button onClick={() => setRating(5)}><span>★★★★★</span></button>",

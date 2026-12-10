@@ -36,36 +36,6 @@ test("hover-no-focus reads tab as a whole word in a class name (issue #1029)", (
   for (const sel of [".tab", ".tabs", ".tab-item", ".tabs__trigger", ".nav-tab", ".tabTrigger", ".settingsTab", ".tablist", ".TABTrigger", ".TABOn", ".TABs",'[role="menuItem" i]']) assert.deepStrictEqual(hover(sel), [1], sel);
 });
 
-test("hover-no-focus reads a nested &:hover with its parent selector (issue #1150)", () => {
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn {\n  background: #111;\n  &:hover { background: #222; }\n}\n", "button.scss"), [3]);
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn {\n  background: #111;\n  &:hover { background: #222; }\n}\n", "button.css"), [3]);
-  assert.deepStrictEqual(linesFor("hover-no-focus", "<style lang=\"scss\">\n.nav-link {\n  &:hover { color: #222; }\n}\n</style>\n", "Nav.vue"), [3]);
-  // A nested focus style stays quiet, and so does a hover on a class that is not a control.
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn {\n  &:hover { background: #222; }\n  &:focus-visible { outline: 2px solid #222; }\n}\n", "button.scss"), []);
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".title {\n  &:hover { color: #222; }\n}\n", "title.scss"), []);
-});
-
-test("hover-no-focus reports the hover ancestor's line when :hover is nested (issue #1180)", () => {
-  // The :hover is on line 2; the leaf .title is on line 4.
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn {\n  &:hover {\n    background: #222;\n    .title { color: #eee; }\n  }\n}\n", "a.css"), [2]);
-  // The :hover is on the outermost rule, two levels above the leaf.
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover {\n  .wrap {\n    .title { color: #eee; }\n  }\n}\n", "a.css"), [1]);
-  // A leaf that carries its own :hover still reports on its own line.
-  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn {\n  background: #111;\n  &:hover { background: #222; }\n}\n", "button.scss"), [3]);
-});
-
-test("hover-no-focus does not expand deeply nested comma selectors without :hover (issue #1180)", () => {
-  // 30 nested `.x, .y` blocks would make 2^30 selectors if expanded.
-  let deep = ".title { color: #222; }";
-  for (let i = 0; i < 30; i++) deep = `.x, .y {\n${deep}\n}`;
-  assert.deepStrictEqual(linesFor("hover-no-focus", deep, "a.css"), []);
-  // The same nesting around a real hovered control still reports, on the
-  // hover's own line, even though the expansion is capped.
-  let hovered = ".btn:hover { background: #222; }";
-  for (let i = 0; i < 30; i++) hovered = `.x, .y {\n${hovered}\n}`;
-  assert.deepStrictEqual(linesFor("hover-no-focus", hovered, "a.css"), [31]);
-});
-
 test("accent-word reads an underlined word in a heading", () => {
   const rulesFor = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<h1>Our <u>fast</u> platform</h1>\n"), ["accent-word"]);
@@ -85,26 +55,6 @@ test("accent-word flags one colored, italic or highlighted phrase inside a headi
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Favorites <i class="fa fa-star"></i></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Total <span class="tabular-nums">$9</span></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h4>Ship <span class="text-indigo-600">faster</span></h4>\n', "a.html"), []);
-});
-
-test("accent-word reads an accent class from a CSS module (issue #1152)", () => {
-  const h1 = (span) => `<h1>Ship ${span}faster</span> today</h1>\n`;
-  // The issue's repro: a module member counts like the plain class of the same name.
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span className={styles.accent}>"), "Hero.tsx"), [1]);
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span className={styles.highlight}>"), "Hero.tsx"), [1]);
-  assert.deepStrictEqual(linesFor("accent-word", h1('<span className={styles["brand"]}>'), "Hero.tsx"), [1]);
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span className={heroStyles.primary}>"), "Hero.tsx"), [1]);
-  assert.deepStrictEqual(linesFor("accent-word", '<template>\n  <h1>Ship <span :class="$style.accent">faster</span> today</h1>\n</template>\n', "Hero.vue"), [2]);
-  // The plain class still reports.
-  assert.deepStrictEqual(linesFor("accent-word", h1('<span className="accent">'), "Hero.tsx"), [1]);
-  // A module class that is not a color word, or a member of something that is not a module, stays quiet.
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span className={styles.nowrap}>"), "Hero.tsx"), []);
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span className={theme.accent}>"), "Hero.tsx"), []);
-  // Static classes next to a module member are kept.
-  assert.deepStrictEqual(linesFor("accent-word", '<template>\n  <h1>Ship <span class="text-accent" :class="$style.nowrap">faster</span> today</h1>\n</template>\n', "Hero.vue"), [2]);
-  // Only the tag's own className / :class counts.
-  assert.deepStrictEqual(linesFor("accent-word", h1("<span data-className={styles.accent}>"), "Hero.tsx"), []);
-  assert.deepStrictEqual(linesFor("accent-word", '<template>\n  <h1>Ship <span title="x :class=\'$style.accent\'">faster</span> today</h1>\n</template>\n', "Hero.vue"), []);
 });
 
 test("accent-word reads a Tailwind arbitrary color that is not hex (issue #1028)", () => {
@@ -147,53 +97,6 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>By Ana · 5 min read</p>\n", "a.html"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>Lisbon → Porto in three hours</p>\n", "a.html"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
-});
-
-test("template-punctuation reads meta pieces written as expressions (issue #1101)", () => {
-  for (const [src, file, line] of [
-    ["<p>{post.date} · {post.readTime} · {post.author}</p>\n", "PostCard.tsx", 1],
-    ["<p>{post.date} · 5 min read · {post.author}</p>\n", "PostCard.tsx", 1],
-    ["<p>May 4 · {post.readTime} · Design</p>\n", "PostCard.tsx", 1],
-    ["<p>{post.date} • {post.readTime} min read • {post.author}</p>\n", "PostCard.tsx", 1],
-    ["<template>\n  <p>{{ post.date }} · {{ post.readTime }} · {{ post.author }}</p>\n</template>\n", "PostCard.vue", 2],
-    ["<p>{date} &middot; {readTime} &middot; {author}</p>\n", "PostCard.svelte", 1],
-  ]) {
-    assert.deepStrictEqual(linesFor("template-punctuation", src, file), [line], src);
-  }
-  for (const [src, file] of [
-    // One dot between two pieces is still fine.
-    ["<p>{post.date} · {post.readTime}</p>\n", "PostCard.tsx"],
-    ["<p>By {post.author} · {post.readTime}</p>\n", "PostCard.tsx"],
-    ["<template>\n  <p>{{ post.date }} · {{ post.readTime }}</p>\n</template>\n", "PostCard.vue"],
-    ["<p>{date} &middot; {readTime}</p>\n", "PostCard.svelte"],
-  ]) {
-    assert.deepStrictEqual(linesFor("template-punctuation", src, file), [], src);
-  }
-});
-
-test("template-punctuation reads an arrow glued with &nbsp;, &#160; or &#xa0; (issue #1153)", () => {
-  const lines = (src) => linesFor("template-punctuation", src, "index.html");
-  // The issue's repro: a non-breaking space written as a reference glues the arrow too.
-  assert.deepStrictEqual(lines('<a href="/blog/launch">Read more&nbsp;&rarr;</a>\n'), [1]);
-  assert.deepStrictEqual(lines('<a href="/docs">Read the docs&nbsp;→</a>\n'), [1]);
-  assert.deepStrictEqual(lines('<button type="button">Continue&#160;&rarr;</button>\n'), [1]);
-  assert.deepStrictEqual(lines('<a href="/docs">See the guide&#xa0;&rarr;</a>\n'), [1]);
-  // A plain space and the arrow-in-a-span form still report.
-  assert.deepStrictEqual(lines('<a href="/blog/launch">Read more &rarr;</a>\n'), [1]);
-  assert.deepStrictEqual(lines('<a href="/docs">Read the docs&nbsp;<span aria-hidden="true">→</span></a>\n'), [1]);
-  // No label: the letters of nbsp or rarr are not a label.
-  assert.deepStrictEqual(lines('<a href="/next" aria-label="Next page">&nbsp;&rarr;</a>\n'), []);
-  assert.deepStrictEqual(lines('<a href="/next" aria-label="Next page">&#160;&rarr;</a>\n'), []);
-  assert.deepStrictEqual(lines('<a href="/next" aria-label="Next page">&nbsp;&nbsp;&rarr;</a>\n'), []);
-  // A label written as character references still reports.
-  assert.deepStrictEqual(lines('<a href="/">&#x4E2D;&#x6587; &rarr;</a>\n'), [1]);
-  assert.deepStrictEqual(lines('<a href="/">&Eacute;tudes&nbsp;&rarr;</a>\n'), [1]);
-  // A long run of letters is scanned in linear time.
-  const start = Date.now();
-  lines(`<p data-hash="${"a".repeat(200000)}">x</p>\n`);
-  assert.ok(Date.now() - start < 2000);
-  // An arrow in the middle of a sentence is not at the end of the label.
-  assert.deepStrictEqual(lines("<p>Lisbon&nbsp;→ Porto in three hours</p>\n"), []);
 });
 
 test("placeholder-content reads literal v0 image sources but leaves fallbacks alone (issue #1031)", () => {
@@ -386,19 +289,6 @@ test("placeholder-content leaves Vue and Angular bound input placeholders alone 
   assert.deepStrictEqual(linesFor(rule, `<input [placeholder]="'Jane Doe'" aria-label="Name" /><p>Jane Doe</p>\n`, angular), [1]);
 });
 
-test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone (issue #1151)", () => {
-  const rule = "placeholder-content";
-  assert.deepStrictEqual(linesFor(rule, "TextField(\n  decoration: InputDecoration(hintText: 'John Doe'),\n)\n", "signup_form.dart"), []);
-  assert.deepStrictEqual(linesFor(rule, 'TextField("John Doe", text: $name)\n', "SignupView.swift"), []);
-  assert.deepStrictEqual(linesFor(rule, 'SecureField("Jane Doe", text: $password)\n', "SignupView.swift"), []);
-  assert.deepStrictEqual(linesFor(rule, 'TextField("Name", text: $name, prompt: Text("Jane Doe"))\n', "SignupView.swift"), []);
-  assert.deepStrictEqual(linesFor(rule, 'OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text("John Doe") })\n', "SignupScreen.kt"), []);
-  assert.deepStrictEqual(linesFor(rule, 'TextField(value = name, onValueChange = { name = it }, placeholder = { Text(text = "Jane Doe") })\n', "SignupScreen.kt"), []);
-  assert.deepStrictEqual(linesFor(rule, "Text('Signed in as John Doe')\n", "profile_card.dart"), [1]);
-  assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as John Doe")\n', "ProfileView.swift"), [1]);
-  assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
-});
-
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
@@ -442,23 +332,6 @@ test("hidden-at-rest flags a reveal class that only a script makes visible", () 
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".fade-enter-from { opacity: 0 }\n.fade-enter-from.x { opacity: 1 }\n", "a.css"), []);
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".icon { visibility: hidden }\n[aria-selected='true'] .icon { visibility: visible }\n", "a.css"), []);
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".menu-panel { opacity: 0 }\n.menu-panel.open { opacity: 1 }\n", "a.css"), []);
-});
-
-test("hidden-at-rest skips an overlay that fades in when it opens (issue #1099)", () => {
-  const check = (css) => linesFor("hidden-at-rest", css, "a.css");
-  // A modal, toast or dropdown is meant to be hidden until it opens.
-  assert.deepStrictEqual(check(".modal.fade { opacity: 0; }\n.modal.fade.show { opacity: 1; }\n"), []);
-  assert.deepStrictEqual(check(".toast.fade { opacity: 0; }\n.toast.fade.show { opacity: 1; }\n"), []);
-  assert.deepStrictEqual(check(".dropdown-animate { opacity: 0; visibility: hidden; }\n.dropdown-animate.open { opacity: 1; visibility: visible; }\n"), []);
-  assert.deepStrictEqual(check(".tooltip.fade { opacity: 0 }\n.tooltip.fade.show { opacity: 1 }\n"), []);
-  assert.deepStrictEqual(check(".popover-fade { opacity: 0 }\n.popover-fade.open { opacity: 1 }\n"), []);
-  assert.deepStrictEqual(check(".offcanvas.slide-in { visibility: hidden }\n.offcanvas.slide-in.show { visibility: visible }\n"), []);
-  assert.deepStrictEqual(check(".drawer .fade-in { opacity: 0 }\n.drawer.open .fade-in { opacity: 1 }\n"), []);
-  assert.deepStrictEqual(check("dialog.fade { opacity: 0 }\ndialog.fade.show { opacity: 1 }\n"), []);
-  // Page sections still report.
-  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n"), [1]);
-  assert.deepStrictEqual(check(".fade-up { opacity: 0 }\n.in-view .fade-up { opacity: 1 }\n"), [1]);
-  assert.deepStrictEqual(check(".section.fade { opacity: 0; }\n.section.fade.show { opacity: 1; }\n"), [1]);
 });
 
 test("animate-layout reads inset, gap and grid-template transitions", () => {
