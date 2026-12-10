@@ -3600,7 +3600,7 @@ const rules = [
     id: "nested-cards",
     family: "looks-generated",
     severity: "noticeable",
-    stacks: ["js", "kotlin", "dart", "web", "xml"],
+    stacks: ["js", "kotlin", "dart", "web", "xml", "swift"],
     message: "A card inside a card.",
     fix: "Keep one container level. Group inner content with spacing, a divider, or a list section instead.",
     find({ code: source, stack }) {
@@ -3646,6 +3646,50 @@ const rules = [
           if (end === -1) continue;
           if (/\/\s*$/.test(code.slice(m.index + m[0].length, end))) continue;
           if (containsNestedTag(code, end + 1, m[1], isViewCard)) hits.push(m.index);
+        }
+      } else if (stack === "swift") {
+        // SwiftUI has no Card view: a GroupBox holding another GroupBox is the plain nesting
+        // (#1159). An element inside a GroupBox already reported is the same card, so the
+        // outermost one wins.
+        // Only the outermost card of a chain reports, and the matches come in source order, so a
+        // high-water mark is enough: a Set or an array search made this quadratic (#1159 review).
+        let outerEnd = -1;
+        for (const m of matches(/\bGroupBox\s*[({]/, code)) {
+          if (budget.spent > SCAN_BUDGET) break;
+          const open = m.index + m[0].length - 1;
+          // Charge the scan before any early exit, so a file of unclosed GroupBox( stays linear.
+          let end = closeOf(code, open);
+          if (end === -1) {
+            budget.spent += code.length - open;
+            continue;
+          }
+          // GroupBox("Plan") { ... } takes a title first; the body is the braces after it, or
+          // the content: { ... } argument when there is no trailing closure.
+          let body = null;
+          if (code[open] === "(") {
+            const trailing = /^\s*\{/.exec(code.slice(end));
+            if (trailing) body = [end + trailing[0].length - 1, end + trailing[0].length - 1];
+            else {
+              const argument = /\bcontent\s*:\s*\{/.exec(code.slice(open, end));
+              if (argument) body = [open + argument.index + argument[0].length - 1, open + argument.index + argument[0].length - 1];
+            }
+          } else {
+            body = [open, open];
+          }
+          if (!body) {
+            budget.spent += end - open;
+            continue;
+          }
+          const inner = closeOf(code, body[0]);
+          if (inner === -1) {
+            budget.spent += code.length - open;
+            continue;
+          }
+          budget.spent += inner - open;
+          if (!/\bGroupBox\s*[({]/.test(code.slice(body[0] + 1, inner))) continue;
+          if (m.index < outerEnd) continue;
+          outerEnd = inner;
+          hits.push(m.index);
         }
       } else {
         // Flutter's Material 3 named constructors Card.filled( and Card.outlined( are cards too (#356).
