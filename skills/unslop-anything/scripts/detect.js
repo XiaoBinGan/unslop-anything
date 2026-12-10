@@ -6812,6 +6812,27 @@ const rules = [
       const skip = /:(?:hover|focus|active|checked|disabled|empty|not|has|target|placeholder|invalid|focus-within|focus-visible|is|where)\b|::|\[(?:hidden|aria-|data-state|open|x-cloak)|(?:^|[\s.#])(?:html\.)?(?:js|has-js|js-enabled|no-js)(?![\w-])|-(?:enter|leave|appear|exit)(?:-from|-to|-active|-done)?(?![\w-])/i;
       const reveal = /\.[\w-]*(?:reveal|fade|animate|anim|in-?view|aos|on-?scroll|scroll-?in|slide-?(?:in|up)|stagger|observe|gsap)[\w-]*|\[data-(?:aos|animate|reveal|sal|scroll|anim|gsap)/i;
       const lastCompound = (sel) => sel.trim().split(/\s*[>+~]\s*|\s+/).pop();
+      // Walks a selector suffix once, so repeated BEM alternatives cannot backtrack: each step
+      // consumes one class, attribute selector or modifier and nothing is retried (#1209 review).
+      const suffixOfClasses = (tail) => {
+        let i = 0;
+        while (i < tail.length) {
+          if (tail[i] === ".") {
+            const m = /^\.\w[\w-]*/.exec(tail.slice(i));
+            if (!m) return false;
+            i += m[0].length;
+          } else if (tail[i] === "[") {
+            const close = tail.indexOf("]", i);
+            if (close === -1) return false;
+            i = close + 1;
+          } else if (tail.startsWith("--", i) || tail.startsWith("__", i)) {
+            const m = /^(?:--|__)[\w-]+/.exec(tail.slice(i));
+            if (!m) return false;
+            i += m[0].length;
+          } else return false;
+        }
+        return i > 0;
+      };
       for (const sheet of stylesheets(code, stack)) {
         if (/@starting-style\b|animation-timeline\s*:/.test(sheet.text)) continue;
         const rules = styleRules(sheet.text).map((r) => ({ ...r, body: sheet.text.slice(r.start, r.end) }));
@@ -6845,7 +6866,10 @@ const rules = [
               if (t === s) return false;
               const tLast = lastCompound(t);
               if (/\[aria-|:/.test(t.slice(0, t.length - tLast.length) + tLast.slice(last.length))) return false;
-              if (tLast.startsWith(last) && /^(?:\.[\w-]+|\[[^\]]+\])+$/.test(tLast.slice(last.length))) return true;
+              // .reveal.is-visible, or a BEM modifier of the hidden class (.reveal--visible).
+              if (tLast.startsWith(last) && suffixOfClasses(tLast.slice(last.length))) return true;
+              // The reveal class written last (.is-visible.reveal).
+              if (tLast.endsWith(last) && tLast.length > last.length) return true;
               return tLast === last && t.endsWith(s) && /\./.test(t.slice(0, t.length - s.length));
             });
           });

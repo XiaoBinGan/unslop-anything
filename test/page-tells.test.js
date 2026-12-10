@@ -299,6 +299,24 @@ test("hidden-at-rest reads AOS's two-class pair", () => {
   assert.deepStrictEqual(rulesFor(".gsap-fade { opacity: 0; }\n.gsap-fade.is-in { opacity: 1; }\n"), ["hidden-at-rest"]);
 });
 
+test("hidden-at-rest reads a BEM modifier and a reveal class written first (#1209)", () => {
+  const check = (css) => linesFor("hidden-at-rest", css, "a.css");
+  // A BEM modifier of the hidden class (.reveal--visible) is the same reveal.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal--visible { opacity: 1; }\n"), [1]);
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal__shown { opacity: 1; }\n"), [1]);
+  // So is the reveal class written last (.is-visible.reveal), which the control below covers the
+  // other way round.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.is-visible.reveal { opacity: 1; }\n"), [1]);
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n"), [1]);
+  // An unrelated class, and a modifier with no reveal, stay quiet.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.other { opacity: 1; }\n"), []);
+  assert.deepStrictEqual(check(".card { opacity: 0; }\n.card--visible { opacity: 1; }\n"), []);
+  // Repeated BEM suffixes must not backtrack: this one used to take seconds (#1209 review).
+  const started = Date.now();
+  assert.deepStrictEqual(check(`.reveal { opacity: 0; }\n.reveal${"--a".repeat(16)}#x { opacity: 1; }\n`), []);
+  assert.ok(Date.now() - started < 1000, "hostile BEM suffix should not stall the scan");
+});
+
 test("hidden-at-rest respects scripting media guards (issue #1032)", () => {
   for (const [hide, show] of [["opacity: 0", "opacity: 1"], ["visibility: hidden", "visibility: visible"]]) {
     const reveal = `.reveal { ${hide} }\n.reveal.is-visible { ${show} }\n`;
