@@ -16,9 +16,14 @@ const PACKAGE_VERSION = "3.5.0";
 
 const STACK_BY_EXT = {
   ".swift": "swift",
+  // A localization resource holds copy, not code, so it gets its own stack: only the copy
+  // rules read it (#1158), and the code rules of dart and swift do not run on it.
+  ".strings": "localized", // iOS Localizable.strings
+  ".xcstrings": "localized", // Xcode String Catalog
   ".kt": "kotlin",
   ".kts": "kotlin",
   ".dart": "dart",
+  ".arb": "localized", // Flutter ARB resources
   ".tsx": "js",
   ".jsx": "js",
   ".ts": "js",
@@ -2917,6 +2922,16 @@ function maskStrings(code, stack) {
     return code.replace(/(\{\s*)(?:"[^"\n]*"|'[^'\n]*'|`[^`]*`)(?=\s*\})/g, (m, open) => open + m.slice(open.length).replace(/[^\n]/g, " "));
   }
   return blankLiterals(code, stack);
+}
+
+// Blanks the metadata a localization resource keeps beside its copy: an ARB key that starts with
+// "@" (and its nested description) or an xcstrings "comment". The value keeps its length and its
+// newlines, so every other line number stays the same.
+function blankResourceMetadata(text) {
+  return text.replace(
+    /"(?:@[\w.]+|comment)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})/g,
+    (m) => m.replace(/[^\n]/g, " "),
+  );
 }
 
 function skipSpaces(text, i) {
@@ -6175,7 +6190,10 @@ const rules = [
     stacks: null,
     message: "\"Oops\" or \"Something went wrong\": no cause, no next step.",
     fix: "Say what failed in the product's words and what the user can do: retry, check the connection, contact support.",
-    find({ code, stack }) {
+    find({ code: raw, stack }) {
+      // A resource file keeps metadata next to the copy: an ARB "@title"/"@description" key or an
+      // xcstrings "comment" is a note for translators, not a user-facing string (#1158 review).
+      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
       const hits = [];
       const edge = (i) => /[<>"`{}]/.test(code[i]) || (code[i] === "'" && !proseApostrophe(code, i));
       const answered = /\b(?:check(?:ing)?|contact|reach out|reload|refresh|restart|reconnect|(?:sign|log) (?:back in|in again)|go back|your (?:changes|work|data|draft|files?|progress) (?:is|are|was|were|has|have|will)|nothing (?:was|is|has been) lost|because|server|connection|offline|network|internet|timed out|expired|maintenance)\b/i;
@@ -6265,7 +6283,9 @@ const rules = [
     stacks: null,
     message: "A greeting spending prime screen space.",
     fix: "Use that space for what a returning user came to do.",
-    find({ code, file, stack }) {
+    find({ code: raw, file, stack }) {
+      // Same rule as oops-error: labels for translators are not copy (#1158 review).
+      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
       // Flag the greeting with or without "!": "Welcome back", "Welcome back,
       // Sarah", "Welcome back, {name}", "Welcome back!". Time-of-day greetings
       // ("Good morning", "Good afternoon", "Good evening", "Good ${timeOfDay}")

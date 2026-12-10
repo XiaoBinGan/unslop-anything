@@ -506,6 +506,29 @@ test("oops-error reads a dead-end problem line in a UI string only", () => {
   assert.deepStrictEqual(rulesFor("<p>There was a problem. Check your connection.</p>\n"), []);
 });
 
+test("oops-error and welcome-back read Flutter .arb, iOS .strings and .xcstrings (#1158)", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('{"errorTitle": "Oops! Something went wrong."}\n', "lib/l10n/app_en.arb"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor('"error.title" = "Oops! Something went wrong.";\n', "en.lproj/Localizable.strings"), ["oops-error"]);
+  assert.deepStrictEqual(
+    rulesFor('{"error.title": {"stringUnit": {"state": "translated", "value": "Oops! Something went wrong."}}}\n', "Localizable.xcstrings"),
+    ["oops-error"],
+  );
+  // A line that says what to do next stays quiet, and the three files are not code.
+  assert.deepStrictEqual(rulesFor('{"errorTitle": "Oops! Check your connection and retry."}\n', "lib/l10n/app_en.arb"), []);
+  assert.deepStrictEqual(rulesFor('"welcome" = "Welcome back, {name}!";\n', "en.lproj/Localizable.strings"), ["welcome-back"]);
+  // A resource holds copy, not code, so the code rules of its stack stay quiet on it.
+  assert.deepStrictEqual(rulesFor('{"launch": "Launch"}\n', "lib/l10n/app_en.arb"), []);
+  assert.deepStrictEqual(rulesFor('"Card" = "Card";\n', "en.lproj/Localizable.strings"), []);
+  assert.deepStrictEqual(rulesFor('{"card": {"stringUnit": {"value": "Card"}}}\n', "Localizable.xcstrings"), []);
+  // Metadata beside the copy is a note for translators, not a user-facing string.
+  assert.deepStrictEqual(rulesFor('{"errorTitle": "Try again",\n "@title": {"description": "Oops! Something went wrong."}}\n', "lib/l10n/app_en.arb"), []);
+  assert.deepStrictEqual(
+    rulesFor('{"error.title": {"comment": "Oops! Something went wrong.", "stringUnit": {"value": "Try again"}}}\n', "Localizable.xcstrings"),
+    [],
+  );
+});
+
 test("oops-error ignores Kotlin throw and Timber logs (issue #457)", () => {
   assert.deepStrictEqual(scanSource('throw IllegalStateException("Something went wrong")\n', "Main.kt"), []);
   assert.deepStrictEqual(scanSource('Timber.e("Something went wrong")\n', "Main.kt"), []);
