@@ -1241,6 +1241,17 @@ test("unvirtualized-list reads ScrollView props with tagEnd so arrows before hor
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} />\n<ScrollView>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [2]);
 });
 
+test("template-theme reads ThemeData's colorSchemeSeed (#1208)", () => {
+  const rulesFor = (src) => scanSource(src, "main.dart", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("theme: ThemeData(colorSchemeSeed: Colors.deepPurple),\n"), ["template-theme"]);
+  // The long form still reports, and a brand seed or a bare color stays quiet.
+  assert.deepStrictEqual(rulesFor("theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple)),\n"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor("theme: ThemeData(colorSchemeSeed: Colors.teal),\n"), []);
+  assert.deepStrictEqual(rulesFor("final c = Colors.deepPurple;\n"), []);
+  // The shorter seed argument is Dart only: a JS object with the same key is not Flutter.
+  assert.deepStrictEqual(scanSource("const theme = { colorSchemeSeed: Colors.deepPurple };\n", "app.js", { kind: "web" }).map((f) => f.rule), []);
+});
+
 test("Android color resources reach template-theme", () => {
   const src = '<resources>\n  <color name="purple_500">#6200EE</color>\n</resources>\n';
   assert.deepStrictEqual(scanSource(src, "colors.xml").map((f) => f.rule), ["template-theme"]);

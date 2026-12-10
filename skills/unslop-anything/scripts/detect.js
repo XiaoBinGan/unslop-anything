@@ -3132,7 +3132,11 @@ const rules = [
       // One finding per file, like drawer-nav: the default tint and the
       // starter-screen components are the same leftover.
       const cra = stack === "css" && !/icon|logo|brand/i.test(path.basename(file || "")) ? /#61[dD][aA][fF][bB]\b/ : null;
-      const hits = [matches(re, code).next(), cra && matches(cra, code).next()].filter((h) => h && !h.done).map((h) => h.value.index);
+      // ThemeData's shorter seed argument is Dart only: a JS object with the same key is not Flutter (#1208 review).
+      const flutterSeed = stack === "dart" ? /colorSchemeSeed:\s*Colors\.deepPurple/ : null;
+      const hits = [matches(re, code).next(), cra && matches(cra, code).next(), flutterSeed && matches(flutterSeed, code).next()]
+        .filter((h) => h && !h.done)
+        .map((h) => h.value.index);
       return hits.length ? [Math.min(...hits)] : [];
     },
   },
