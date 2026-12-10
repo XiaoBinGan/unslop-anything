@@ -2418,6 +2418,19 @@ test("gradient-text flags an Android TextView painted with a gradient shader (is
   assert.deepStrictEqual(lines("// titleView.paint.shader = LinearGradient(0f, 0f, w, 0f, a, b, Shader.TileMode.CLAMP)\n"), []);
 });
 
+test("gradient-text reads Mantine's variant=\"gradient\" (issue #1207)", () => {
+  const lines = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  assert.deepStrictEqual(lines('<Text variant="gradient" gradient={{ from: "blue", to: "cyan" }}>Hi</Text>\n'), [1]);
+  // The hero example writes component="span" in front of the variant.
+  assert.deepStrictEqual(lines('<Text component="span" variant="gradient" gradient={{ from: "blue", to: "cyan" }} inherit>Hi</Text>\n'), [1]);
+  // A brace-wrapped static string is the same variant.
+  assert.deepStrictEqual(lines('<Text variant={"gradient"} gradient={{ from: "blue", to: "cyan" }}>Hi</Text>\n'), [1]);
+  // Both props are needed: the variant alone is the theme color, gradient alone is ignored.
+  assert.deepStrictEqual(lines('<Text variant="gradient">Hi</Text>\n'), []);
+  assert.deepStrictEqual(lines('<Text gradient={{ from: "blue", to: "cyan" }}>Hi</Text>\n'), []);
+  assert.deepStrictEqual(lines('<Text variant="text" gradient={{ from: "blue" }}>Hi</Text>\n'), []);
+});
+
 test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () => {
   const lines = (src) => scanSource(src, "Hero.swift", { kind: "mobile" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const g = "LinearGradient(colors: [.purple, .pink], startPoint: .leading, endPoint: .trailing)";
