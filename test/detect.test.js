@@ -6256,6 +6256,14 @@ test("tracked-caps-label reads a prop string spacing", () => {
   assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.02em">Features</Text>\n'), []);
   assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.5px">Features</Text>\n'), []);
   assert.deepStrictEqual(rulesFor('<Text letterSpacing="0.1em">Features</Text>\n'), []);
+  // Chakra names the tracking steps, and its transform can be written in braces (#1205).
+  for (const spacing of ["wide", "wider", "widest"]) {
+    assert.deepStrictEqual(rulesFor(`<Text textTransform="uppercase" letterSpacing="${spacing}">Features</Text>\n`), ["tracked-caps-label"]);
+  }
+  assert.deepStrictEqual(rulesFor('<Text textTransform={"uppercase"} letterSpacing="wider">Features</Text>\n'), ["tracked-caps-label"]);
+  // A normal tracking, and a label with no uppercase, stay quiet.
+  assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="normal">Features</Text>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Text letterSpacing="wider">Features</Text>\n'), []);
 });
 
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
