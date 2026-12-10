@@ -10947,6 +10947,16 @@ test("welcome-back reads a name that is not ASCII after the comma", () => {
   }
 });
 
+test("welcome-back reads the Spanish greeting", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido de nuevo, {name}</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido a casa, Ana</p>\n"), ["welcome-back"]);
+  // Prose after the comma, and a greeting aimed at nothing, stay quiet.
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido de nuevo a la página del equipo.</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido al bosque</p>\n"), []);
+});
+
 test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
   assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
