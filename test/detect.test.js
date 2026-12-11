@@ -784,6 +784,14 @@ test("buzzword-copy flags class and superlative filler", () => {
   assert.deepStrictEqual(rulesFor("<p>Industry-leading performance</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<p>An unparalleled experience</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<h2>The Revolutionary War</h2>\n"), []);
+  // The marketing adjective reports next to a product word, and the historical event stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Revolutionary platform</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>a revolutionary approach</p>\n"), ["buzzword-copy"]);
+  // A class value is an identifier, not copy, even with a space in it.
+  assert.deepStrictEqual(rulesFor('<div class="revolutionary platform">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="revolutionary platform">x</div>\n'), []);
+  // A variable named className still holds copy (#1270 review).
+  assert.deepStrictEqual(rulesFor('const className = "revolutionary platform";\n'), ["buzzword-copy"]);
   // A technical phrase is not marketing filler.
   assert.deepStrictEqual(rulesFor("<p>The unmatched brace closes the block</p>\n"), []);
   // An identifier that happens to start with a phrase stays quiet.
