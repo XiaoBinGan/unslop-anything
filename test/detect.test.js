@@ -578,6 +578,9 @@ test("oops-error reads the non-English dead ends", () => {
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
+  // The same dead end with "error" instead of "problem" (issue #822).
+  assert.deepStrictEqual(rulesFor("<p>There was an error.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>There has been an error.</p>\n"), ["oops-error"]);
   assert.deepStrictEqual(rulesFor("<Text>Something odd happened</Text>\n"), ["oops-error"]);
   // The same words in a sentence, and a line that says what to do next, stay quiet.
   assert.deepStrictEqual(rulesFor("<p>If there was a problem with the upload, we log it.</p>\n"), []);
