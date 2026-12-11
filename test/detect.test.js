@@ -5867,6 +5867,11 @@ test("sparkle-icon flags the singular and combined icon names", () => {
   assert.deepStrictEqual(rulesFor("<Sparkles />\n"), ["sparkle-icon"]);
   // Tabler IconSparkles
   assert.deepStrictEqual(rulesFor("<IconSparkles />\n"), ["sparkle-icon"]);
+  // Tabler's filled and style-suffixed spellings are the same icon.
+  assert.deepStrictEqual(rulesFor("<IconSparklesFilled />\n"), ["sparkle-icon"]);
+  assert.deepStrictEqual(rulesFor("<IconSparklesOutline />\n"), ["sparkle-icon"]);
+  // A plain star is not a sparkle.
+  assert.deepStrictEqual(rulesFor("<IconStar />\n"), []);
   assert.deepStrictEqual(rulesFor('import { IconSparkles } from "@tabler/icons-react";\n'), ["sparkle-icon"]);
   assert.deepStrictEqual(rulesFor("<IconStar />\n"), []);
   // A word that only contains the letters is a different component, not a
