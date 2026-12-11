@@ -11875,6 +11875,30 @@ test("welcome-back reads a name that is not ASCII after the comma", () => {
   }
 });
 
+test("welcome-back reads a concatenated name followed by punctuation (#1259)", () => {
+  const rulesFor = (src) => scanSource(src, "a.js", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('const t = "Hello, " + name;\n'), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor('const t = "Hello, " + name + "!";\n'), ["welcome-back"]);
+  // A sentence after the name is prose, not a greeting with punctuation (#1259 review).
+  assert.deepStrictEqual(rulesFor('const t = "Welcome back, " + name + " to the team page.";\n'), []);
+});
+
+test("welcome-back reads the Spanish greeting (#1259)", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido de nuevo, {name}</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido a casa, Ana</p>\n"), ["welcome-back"]);
+  // Spanish prose after the comma, a verb and a non-person addressee stay quiet.
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, inicia sesión.</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, soy Ana</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, mundo</p>\n"), []);
+  // The non-person word is compared without its accents (#1259 review).
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, Mund\u00f3</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Hello, World\u0301</p>\n"), []);
+  // A Spanish name with an accent still reports.
+  assert.deepStrictEqual(rulesFor("<p>Bienvenido, Jos\u00e9</p>\n"), ["welcome-back"]);
+});
+
 test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
   assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
