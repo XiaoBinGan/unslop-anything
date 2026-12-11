@@ -9417,6 +9417,12 @@ test("status-dot reads antd's Badge status dot", () => {
   assert.deepStrictEqual(rulesFor('<v-badge content="3" />\n'), []);
   // Mantine spells it <Indicator dot />.
   assert.deepStrictEqual(rulesFor('<Indicator dot color="green" />\n'), ["status-dot"]);
+  // Mantine also writes the dot with a size (issue #1056 follow-up).
+  assert.deepStrictEqual(rulesFor('<Indicator size={8} />\n'), ["status-dot"]);
+  // A label, children or a large size make it a count bubble, not a dot.
+  assert.deepStrictEqual(rulesFor('<Indicator label="3" size={8} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<Indicator size={8}><Avatar /></Indicator>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Indicator size={20} />\n'), []);
   assert.deepStrictEqual(rulesFor('<Indicator label="3" />\n'), []);
   // Chakra's string spellings of the same dot.
   assert.deepStrictEqual(rulesFor('<Circle size="8px" bg="green.500" />\n'), ["status-dot"]);
