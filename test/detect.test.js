@@ -3218,6 +3218,10 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
     '<span className="opacity-0 group-hover:opacity-100">Delete</span>',
     '<span className="hidden group-hover:block">Edit</span>',
     '<span className="invisible peer-hover:visible">More actions</span>',
+    // A hover reveal is as often a transform as an opacity (issue #499).
+    '<span className="translate-y-2 group-hover:translate-y-0">Lift</span>',
+    '<span className="scale-95 group-hover:scale-100">Grow</span>',
+    '<span className="rotate-6 group-hover:rotate-0">Straighten</span>',
   ];
 
   for (const src of samples) {
@@ -3235,6 +3239,16 @@ test("hover-only reports a Tailwind hover reveal on the line of its class attrib
 
 test("hover-only ignores ordinary Tailwind hover styles", () => {
   const src = '<span className="bg-blue-500 hover:bg-blue-600">Edit</span>';
+  // A transform that does not go back to rest is not the reveal either.
+  assert.deepStrictEqual(
+    scanSource('<span className="translate-y-2 group-hover:scale-105">x</span>', "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
+    [],
+  );
+  // A translate on one axis is not reset by the other (#499 review).
+  assert.deepStrictEqual(
+    scanSource('<span className="translate-y-2 group-hover:translate-x-0">x</span>', "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
+    [],
+  );
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
 });
 

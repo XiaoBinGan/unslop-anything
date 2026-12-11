@@ -4883,11 +4883,21 @@ const rules = [
       // Issue #1090: and the event name as a string, in Angular's @HostListener("mouseenter") and in
       // element.addEventListener("pointerover", ...).
       const found = [...matches(/\bonHoverIn\b|\bon(?:[Mm]ouse|[Pp]ointer)(?:[Ee]nter|[Oo]ver)\b|[@:](?:mouse|pointer)(?:enter|over)\b|\((?:mouse|pointer)(?:enter|over)\)|:hover\b|@HostListener\(\s*(["'])(?:mouse|pointer)(?:enter|over)\1|\baddEventListener\(\s*(["'`])(?:mouse|pointer)(?:enter|over)\2/, code)].map((m) => m.index);
-      const hidden = /(?:^|\s)(?:opacity-0|hidden|invisible)(?=\s|$)/;
-      const revealed = /(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?:(?:opacity-100|block|flex|visible)(?=\s|$)/;
+      // The hidden half is as often a transform as an opacity: the card sits low (translate-y-2),
+      // small (scale-95) or tilted (rotate-6) until hover (#499).
+      const hidden = /(?:^|\s)(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=\s|$))\S+|scale-(?!100\b)\S+|rotate-(?!0\b)\S+)(?=\s|$)/;
+      // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
+      // grows (scale-100) or straightens (rotate-0) back into place (#499).
+      const revealed = /(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?:(?:opacity-100|block|flex|visible|translate-[xy]-0(?:\.0+)?|scale-100|rotate-0)(?=\s|$)/;
       for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
         const classes = m[1] ?? m[2];
-        if (hidden.test(classes) && revealed.test(classes)) found.push(m.index);
+        if (!hidden.test(classes) || !revealed.test(classes)) continue;
+        // A translate on one axis is not reset by the other: translate-y-2 with
+        // group-hover:translate-x-0 still sits low (#499 review).
+        const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
+        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
+        if (hiddenAxes.length && !hiddenAxes.every((axis) => shownAxes.includes(axis))) continue;
+        found.push(m.index);
       }
       return found;
     },
