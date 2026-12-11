@@ -10958,6 +10958,15 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
+test("unvirtualized-list leaves a SwiftUI List alone", () => {
+  const lines = (src) => scanSource(src, "HomeView.swift", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  // List draws its rows on demand, like LazyVStack, so a ForEach inside one is virtualized.
+  assert.deepStrictEqual(lines("ScrollView {\n  List {\n    ForEach(items) { Row($0) }\n  }\n}\n"), []);
+  assert.deepStrictEqual(lines("ScrollView {\n  List(items) { item in\n    Row(item)\n  }\n}\n"), []);
+  // A VStack still lays every row out.
+  assert.deepStrictEqual(lines("ScrollView {\n  VStack {\n    ForEach(items) { Row($0) }\n  }\n}\n"), [1]);
+});
+
 test("unvirtualized-list catches Compose fastForEach and fastForEachIndexed in a scrolling Column (issue #1156)", () => {
   const lines = (src) => scanSource(src, "Feed.kt", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (loop) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    ${loop}\n}\n`;

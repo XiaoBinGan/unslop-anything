@@ -3130,7 +3130,8 @@ function skipSpaces(text, i) {
 
 // Blank the bodies of LazyVStack, LazyHStack, LazyVGrid and LazyHGrid so their rows do not count (issue #844).
 function withoutLazyBodies(text, budget = { spent: 0 }) {
-  const lazy = /\bLazy[VH](?:Stack|Grid)\b/g;
+  // SwiftUI's List is lazy too, so a ForEach inside one draws its rows on demand (#1159 follow-up).
+  const lazy = /\bLazy[VH](?:Stack|Grid)\b|\bList(?=\s*[({])/g;
   const out = text.split("");
   let skippedUntil = 0;
   for (let m; (m = lazy.exec(text)); ) {
