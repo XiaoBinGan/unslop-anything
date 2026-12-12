@@ -3435,6 +3435,18 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
   }
 });
 
+test("hover-only reads a reveal inside a cn() call or a template literal (issue #1423)", () => {
+  const lines = (src) => scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  // Both halves may sit in different arguments, and a template literal may hold an interpolation.
+  assert.deepStrictEqual(lines('<span className={cn("opacity-0", "group-hover:opacity-100")}>Delete</span>\n'), [1]);
+  assert.deepStrictEqual(lines('<span className={`opacity-0 ${wide ? "" : ""} group-hover:opacity-100`}>Delete</span>\n'), [1]);
+  assert.deepStrictEqual(lines('<span className={"hidden group-hover:block"}>Edit</span>\n'), [1]);
+  // One half alone, a mismatched transform axis and a variable named hidden stay quiet.
+  assert.deepStrictEqual(lines('<span className={cn("opacity-0")}>Delete</span>\n'), []);
+  assert.deepStrictEqual(lines('<span className={cn("translate-y-2", "group-hover:translate-x-0")}>Lift</span>\n'), []);
+  assert.deepStrictEqual(lines('<span className={hidden ? "opacity-0" : ""}>Delete</span>\n'), []);
+});
+
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {
   const src = '<div>\n  <span\n    className="opacity-0 group-hover:opacity-100">Delete</span>\n</div>\n';
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line), [3]);

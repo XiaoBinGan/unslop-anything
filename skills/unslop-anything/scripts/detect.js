@@ -5424,15 +5424,34 @@ const rules = [
       // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
       // grows (scale-100) or straightens (rotate-0) back into place (#499).
       const revealed = /(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?:(?:opacity-100|block|flex|visible|translate-[xy]-0(?:\.0+)?|scale-100|rotate-0)(?=\s|$)/;
-      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
-        const classes = m[1] ?? m[2];
-        if (!hidden.test(classes) || !revealed.test(classes)) continue;
-        // A translate on one axis is not reset by the other: translate-y-2 with
-        // group-hover:translate-x-0 still sits low (#499 review).
+      // A translate on one axis is not reset by the other: translate-y-2 with
+      // group-hover:translate-x-0 still sits low (#499 review).
+      const isReveal = (classes) => {
+        if (!hidden.test(classes) || !revealed.test(classes)) return false;
         const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
         const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
-        if (hiddenAxes.length && !hiddenAxes.every((axis) => shownAxes.includes(axis))) continue;
-        found.push(m.index);
+        return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
+      };
+      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
+        if (isReveal(m[1] ?? m[2])) found.push(m.index);
+      }
+      // className={cn("opacity-0", "group-hover:opacity-100")} and the template literal put the
+      // pair in a call or a backtick, so the quoted-attribute match above skips it. The two
+      // halves may sit in different strings, so every string in the body is read together
+      // (issue #1423). The body is bounded so a large object is not walked twice.
+      for (const m of matches(/\b(?:className|class)\s*=\s*\{/g, code)) {
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        if (close <= open || close - open > 4000) continue;
+        const body = code.slice(open + 1, close);
+        // A template literal may hold an interpolation and quotes of its own, so it is read as
+        // one piece and its ${...} holes are dropped rather than split on.
+        const pieces = [];
+        const piece = /`([^`]*)`|"([^"\n]*)"|'([^'\n]*)'/g;
+        let p;
+        while ((p = piece.exec(body))) pieces.push((p[1] ?? p[2] ?? p[3]).replace(/\$\{[^{}]*\}/g, " ").replace(/["'`]/g, " "));
+        if (!pieces.length) continue;
+        if (isReveal(` ${pieces.join(" ")} `)) found.push(open + 1);
       }
       return found;
     },
