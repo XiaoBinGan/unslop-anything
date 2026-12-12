@@ -750,7 +750,23 @@ function shownText(html, budget) {
   return out;
 }
 
-const ARROW_LABEL_TAGS = ["a", "Link", "NuxtLink", "RouterLink", "router-link", "button", "Button"];
+// A component kit's button is a button: Vuetify's v-btn, Quasar's q-btn, Element Plus's
+// el-button and el-link, Ionic's ion-button and BootstrapVue's b-button (issue #1435).
+const ARROW_LABEL_TAGS = [
+  "a",
+  "Link",
+  "NuxtLink",
+  "RouterLink",
+  "router-link",
+  "button",
+  "Button",
+  "v-btn",
+  "q-btn",
+  "el-button",
+  "el-link",
+  "ion-button",
+  "b-button",
+];
 
 // Where a link or button label ends in an arrow alone in its own span, like Tailwind UI's
 // Learn more <span aria-hidden="true">&rarr;</span>: the index of the first letter the
@@ -7860,7 +7876,8 @@ const rules = [
       const space = "(?:\\s|&nbsp;|&#160;|&#[xX]0*[aA]0;)";
       const spaceRef = /&(?:nbsp|#160|#[xX]0*[aA]0);/g;
       const gluedEnd = new RegExp(`${space}${arrow}\\s*</`, "u");
-      for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?${space}${arrow}\\s*</(?:a|Link|NuxtLink|RouterLink|router-link|button|Button)\\s*>`, "u"), code)) {
+      // The same tag list every other arrow branch uses, so a kit's button counts here too.
+      for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?${space}${arrow}\\s*</(?:${ARROW_LABEL_TAGS.join("|")})\\s*>`, "u"), code)) {
         const ref = /&[#\dA-Za-z]{0,10}$/.exec(code.slice(Math.max(0, m.index - 11), m.index));
         if (ref) {
           const label = (ref[0] + m[0].slice(0, m[0].search(gluedEnd))).replace(spaceRef, "");

@@ -1038,6 +1038,21 @@ test("count-up skips useCountUp with preserveValue or non-zero start and new Cou
   ]) assert.ok(!flags("count-up", src, "Stats.tsx"), src);
 });
 
+test("template-punctuation reads a kit's button label ending in an arrow (issue #1435)", () => {
+  // Vuetify, Quasar, Element Plus, Ionic and BootstrapVue draw the button as a component.
+  for (const src of [
+    '<v-btn>Read the docs \u2192</v-btn>',
+    '<q-btn>Read the docs \u2192</q-btn>',
+    '<el-button>Read the docs \u2192</el-button>',
+    '<ion-button>Read the docs \u2192</ion-button>',
+    '<b-button>Read the docs \u2192</b-button>',
+    // The arrow alone in its own span after the label counts too.
+    '<v-btn>Read the docs <span aria-hidden="true">&rarr;</span></v-btn>',
+  ]) assert.deepStrictEqual(linesFor("template-punctuation", src, "Hero.vue"), [1], src);
+  // A label with no arrow stays quiet.
+  assert.deepStrictEqual(linesFor("template-punctuation", '<v-btn>Read the docs</v-btn>', "Hero.vue"), []);
+});
+
 test("template-punctuation reads an arrow icon component after a link or button label", () => {
   for (const src of [
     '<a href="/docs">Read the docs <ArrowRight className="ml-2 h-4 w-4" /></a>',
