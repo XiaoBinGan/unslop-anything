@@ -4590,16 +4590,19 @@ const rules = [
       const value = String.raw`(?:\d[\d,.]*|\\\([^)\n]{1,40}\)|\$\{[^}\n]{1,40}\}|\{[^{}\n]{1,40}\})[-\s]?\p{L}{2,}`;
       const emoji = String.raw`(\p{Emoji_Presentation}|\p{Extended_Pictographic}️)`;
       const re = new RegExp(
-        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}`,
+        // The emoji often sits in its own span so it can be sized: <span>🚀</span> Fast deploys
+        // (issue #1323).
+        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}|<span\b[^<>]*>\s*${emoji}\s*</span>\s*(?:\p{L}{2,}|${value})|\p{L}\p{L}\s*<span\b[^<>]*>\s*${emoji}\s*</span>`,
         "u",
       );
       const hits = [];
       for (const m of matches(re, code)) {
-        if ((m[1] || m[2]) === "✨") continue; // reported by sparkle-icon
+        if ((m[1] || m[2] || m[3] || m[4]) === "✨") continue; // reported by sparkle-icon
         // Native and multiline log messages are not visible copy (issue #636).
         if (insideLogCall(code, m.index, stack)) continue;
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
         if (/new Response\s*\(/.test(code.slice(lineStart, m.index))) continue;
+        if (m[4] && /Welcome to (?:SvelteKit|Astro|Remix|SolidStart|Solid|Qwik|Analog)$/.test(code.slice(lineStart, m.index + 2))) continue;
         hits.push(m.index);
       }
       // An emoji kept apart from its label, as a features array does (issue #1083):
