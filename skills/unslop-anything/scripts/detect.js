@@ -7654,7 +7654,7 @@ const rules = [
       const spanOpen = `<span\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`;
       const sep = `(?:\\s${dot}\\s|\\s{0,20}${spanOpen}\\s*${dot}\\s*</span>\\s{0,20})`;
       for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)${sep}${piece}${sep}(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
-      const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
+      const arrow = "(?:\\u2192|->|-&gt;|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;|\\u203a|&rsaquo;|\\u279c)";
       // A non-breaking space written as a reference (&nbsp; &#160; &#xa0;) glues the arrow
       // too (issue #1153). The letters of such a reference are not a label: when the match
       // starts inside a reference, the label must still render something besides spaces.
