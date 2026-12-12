@@ -8092,6 +8092,13 @@ const rules = [
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
         hits.push(open);
       }
+      // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
+      // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
+      // both (issue #1322).
+      for (const m of matches(/<[\w.]*(?:Chip|Badge)\b[^<>]*\b(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'`])\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*(?:"|'|["'`]\s*\})/, code)) {
+        if (renderedConditionally(code, m.index, code.slice(m.index, m.index + m[0].length))) continue;
+        hits.push(m.index);
+      }
       return hits;
     },
   },

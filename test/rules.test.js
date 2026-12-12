@@ -621,6 +621,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<span class="badge">Hot</span>', "menu.html"],
     ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
     ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
+    // MUI writes the text in a prop instead of between the tags (issue #1322).
+    ['<Chip label="New" />', "Nav.tsx"],
+    ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
+    ["<Chip label={'Beta'} />", "Nav.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -633,6 +637,9 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
+    // A prop that carries state is not a hard-coded badge.
+    ["<Chip label={status} />", "Nav.tsx"],
+    ['<Chip label="Stable" />', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 
