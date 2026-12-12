@@ -4602,6 +4602,7 @@ const rules = [
         if (insideLogCall(code, m.index, stack)) continue;
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
         if (/new Response\s*\(/.test(code.slice(lineStart, m.index))) continue;
+        if (m[4] && /Welcome to (?:SvelteKit|Astro|Remix|SolidStart|Solid|Qwik|Analog)$/.test(code.slice(lineStart, m.index + 2))) continue;
         hits.push(m.index);
       }
       // An emoji kept apart from its label, as a features array does (issue #1083):

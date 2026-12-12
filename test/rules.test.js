@@ -282,7 +282,7 @@ const hostile = [
   ["status-dot", "js", repeat('"badge-xs badge-success" ', 200000)],
   ["static-badge", "js", "<" + repeat("Chip.", 300000)],
   ["static-badge", "js", "<Chip" + repeat(" a", 300000)],
-  ["emoji-icon", "js", repeat("aa <span>\u26a1", 300000)],
+  ["emoji-icon", "js", repeat("aa <span> ", 300000) + "\u26a1</span>"],
   ["emoji-icon", "js", "<span" + repeat(" a", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
