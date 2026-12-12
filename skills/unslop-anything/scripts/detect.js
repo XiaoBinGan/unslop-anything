@@ -7100,7 +7100,7 @@ const rules = [
         return cancel.test(text);
       };
       let executable;
-      for (const m of matches(/(?<![\w$.])(?:document(?:\.body)?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
+      for (const m of matches(/(?<![\w$.])(?:document(?:\.(?:body|documentElement))?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
         executable ??= blankLiterals(code, "js");
         const open = code.indexOf("(", m.index + m[0].indexOf("addEventListener"));
         const close = closeIndex(code, open, true);

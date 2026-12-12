@@ -333,6 +333,7 @@ const hostile = [
   ["rtl-physical", "web", '<html dir="rtl">' + repeat(':style="{ marginInlineStart: 1, ', 300000)],
   ["buzzword-copy", "js", "<p>" + repeat("next-generation of next-gen  ", 300000)],
   ["oops-error", "js", "<p>" + repeat("что-то пошло не er is iets misgegaa coś poszło nie ", 300000)],
+  ["zoom-disabled", "js", repeat("document.documentElement.addEventListener(", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
