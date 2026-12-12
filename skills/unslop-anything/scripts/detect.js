@@ -8855,7 +8855,7 @@ function main(argv) {
     const a = args[i];
     if (a === "--platform") {
       platform = args[++i];
-      if (platform === undefined) {
+      if (platform === undefined || platform.startsWith("--")) {
         console.error("Missing value for --platform. Choose from mobile, web, universal.");
         return 1;
       }
@@ -8865,7 +8865,7 @@ function main(argv) {
       }
     } else if (a === "--fail-on") {
       failOn = args[++i];
-      if (failOn === undefined) {
+      if (failOn === undefined || failOn.startsWith("--")) {
         console.error("Missing value for --fail-on. Choose from critical, noticeable, minor.");
         return 1;
       }
