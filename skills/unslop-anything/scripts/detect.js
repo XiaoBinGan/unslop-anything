@@ -4592,12 +4592,12 @@ const rules = [
       const re = new RegExp(
         // The emoji often sits in its own span so it can be sized: <span>🚀</span> Fast deploys
         // (issue #1323).
-        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}|(?<!\p{L})${emoji}\s*</span>\s*(?:\p{L}{2,}|${value})`,
+        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}|<span\b[^<>]*>\s*${emoji}\s*</span>\s*(?:\p{L}{2,}|${value})|\p{L}\p{L}\s*<span\b[^<>]*>\s*${emoji}\s*</span>`,
         "u",
       );
       const hits = [];
       for (const m of matches(re, code)) {
-        if ((m[1] || m[2]) === "✨") continue; // reported by sparkle-icon
+        if ((m[1] || m[2] || m[3] || m[4]) === "✨") continue; // reported by sparkle-icon
         // Native and multiline log messages are not visible copy (issue #636).
         if (insideLogCall(code, m.index, stack)) continue;
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
