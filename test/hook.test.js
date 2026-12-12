@@ -129,6 +129,20 @@ test("hook refuses without the installed skill, with unreadable settings, and wi
     assert.strictEqual(broken.status, 1);
     assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), "{ not json");
 
+    const wrongShapes = [
+      ['{ "hooks": [] }', /hooks in .*settings\.json is not an object, so the file was left alone\.\n$/],
+      ['{ "hooks": null }', /hooks in .*settings\.json is not an object/],
+      ['{ "hooks": { "PostToolUse": { "matcher": "Write" } } }', /hooks\.PostToolUse in .*settings\.json is not a list, so the file was left alone\.\n$/],
+      ['{ "hooks": { "PostToolUse": null } }', /hooks\.PostToolUse in .*settings\.json is not a list/],
+    ];
+    for (const [text, message] of wrongShapes) {
+      fs.writeFileSync(settingsPath, text);
+      const wrong = cli(["hook"], { cwd: home, home });
+      assert.strictEqual(wrong.status, 1);
+      assert.match(wrong.stderr, message);
+      assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), text);
+    }
+
     assert.strictEqual(cli(["hook", "--global"], { cwd: home, home }).status, 1);
   });
 });

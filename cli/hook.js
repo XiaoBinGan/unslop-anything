@@ -49,8 +49,17 @@ module.exports = function hook(args) {
     }
   }
 
-  const hooks = settings.hooks && typeof settings.hooks === "object" ? settings.hooks : {};
-  const list = Array.isArray(hooks.PostToolUse) ? hooks.PostToolUse : [];
+  // A hooks array or a PostToolUse object would lose entries when rewritten (#1304).
+  if (settings.hooks !== undefined && (!settings.hooks || typeof settings.hooks !== "object" || Array.isArray(settings.hooks))) {
+    console.error(`hooks in ${settingsPath} is not an object, so the file was left alone.`);
+    return 1;
+  }
+  const hooks = settings.hooks || {};
+  if (hooks.PostToolUse !== undefined && !Array.isArray(hooks.PostToolUse)) {
+    console.error(`hooks.PostToolUse in ${settingsPath} is not a list, so the file was left alone.`);
+    return 1;
+  }
+  const list = hooks.PostToolUse || [];
   let removed = false;
   const others = list.flatMap((entry) => {
     if (!Array.isArray(entry && entry.hooks)) return [entry];
