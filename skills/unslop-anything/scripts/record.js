@@ -213,6 +213,11 @@ function main(argv) {
     }
     return 1;
   }
+  const validTargets = record?.targets === undefined || (Array.isArray(record.targets) && record.targets.every((t) => typeof t === "string"));
+  if (!record || typeof record !== "object" || Array.isArray(record) || record.version !== 1 || !Array.isArray(record.items) || !validTargets) {
+    console.error(`${recordFile} is not a wiring record, so nothing was checked. Restore it from git or record again before the first edit.`);
+    return 1;
+  }
   let items;
   try {
     items = collect(targets.length ? targets : record.targets || ["."]);
