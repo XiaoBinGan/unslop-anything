@@ -43,7 +43,11 @@
     var controls = all(CONTROLS);
     var R = { viewport: [g.innerWidth, g.innerHeight], controls: controls.length };
     R.noName = controls.filter(function (e) { return !name(e); }).map(function (e) { return e.outerHTML.slice(0, 100); });
-    R.small = controls.filter(function (e) { var r = box(e); return r.width < min || r.height < min; })
+    var inText = function (e) {
+      var p = e.parentElement;
+      return e.tagName === "A" && !!p && [].some.call(p.childNodes || [], function (c) { return c.nodeType === 3 && c.nodeValue.trim() !== ""; });
+    };
+    R.small = controls.filter(function (e) { var r = box(e); return (r.width < min || r.height < min) && !inText(e); })
       .map(function (e) { var r = box(e); return name(e).slice(0, 24) + " " + Math.round(r.width) + "x" + Math.round(r.height); });
     R.positiveTabindex = all("[tabindex]").filter(function (e) { return parseInt(e.getAttribute("tabindex"), 10) > 0; }).length;
     R.imgNoAlt = all("img").filter(function (e) { return e.getAttribute("alt") === null; }).length;
