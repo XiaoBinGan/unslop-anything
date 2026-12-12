@@ -579,6 +579,17 @@ test("oops-error and welcome-back read Portuguese and Italian", () => {
   assert.deepStrictEqual(rulesFor("<p>Something went wrong</p>\n"), ["oops-error"]);
 });
 
+test("oops-error reads the Dutch, Polish, Turkish and Russian dead ends (issue #1437)", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Er ging iets mis</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Coś poszło nie tak</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Bir şeyler ters gitti</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Что-то пошло не так</p>\n"), ["oops-error"]);
+  // The languages that were already read keep working.
+  assert.deepStrictEqual(rulesFor("<p>Something went wrong</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Etwas ist schiefgelaufen</p>\n"), ["oops-error"]);
+});
+
 test("oops-error reads the non-English dead ends", () => {
   const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
   for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
