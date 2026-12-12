@@ -335,6 +335,8 @@ const hostile = [
   ["oops-error", "js", "<p>" + repeat("что-то пошло не er is iets misgegaa coś poszło nie ", 300000)],
   ["zoom-disabled", "js", repeat("document.documentElement.addEventListener(", 300000)],
   ["welcome-back", "js", repeat("<h1>Nice to see you again, Good to see you, ", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("enter a b c d type in the field ", 300000)],
+  ["narrated-ui", "js", "<p>enter" + repeat(" ", 300000) + "your email below"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -654,6 +656,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<p>Select a plan from the dropdown below.</p>", "Plan.tsx"],
     ["<p>Pick a time from the list below.</p>", "Time.tsx"],
     ["<p>Tap the card above to see the details.</p>", "Card.tsx"],
+    // issue #1424
+    ["<p>Enter your email below to reset your password.</p>", "Reset.tsx"],
+    ["<p>Enter your email in the field below.</p>", "Reset.tsx"],
+    ["<p>Type your question in the box below.</p>", "Help.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -665,6 +671,9 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<code>Click the button below to start</code>", "Docs.tsx"],
     ["<p>Pick a time that suits you, from 9 to 5.</p>", "Time.tsx"],
     ["<p>Choose from three plans.</p>", "Plan.tsx"],
+    ["<p>Enter a valid email</p>", "Reset.tsx"],
+    ["<p>Type to search</p>", "Search.tsx"],
+    ["<p>Enter your email to continue</p>", "Reset.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
 });
