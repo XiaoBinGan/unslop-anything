@@ -667,8 +667,11 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   assert.deepStrictEqual(linesFor("decorative-numbering", '<div><span className="font-mono">01</span><h3>Fast</h3></div>\n<div><span className="font-mono">02.</span><h3>Private</h3></div>\n', "Features.tsx"), [1, 2]);
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
+  assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
+  assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{`${i + 1}`.padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   for (const [src, file] of [
     ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],
+    ["steps.map((s, i) => <div><span>0{i + 1}</span><h3>{s.title}</h3></div>)", "Features.tsx"],
     ["<h2>How it works</h2><div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "Landing.tsx"],
     ["<div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "HowItWorks.tsx"],
     ["<div><span>01</span><h3>Fast</h3></div>", "Features.tsx"],
