@@ -3845,6 +3845,16 @@ const rules = [
         // with .p-badge-dot.
         for (const b of matches(/["'][^"'\n]*\b(?:ant-badge-status-dot|p-badge-dot|el-badge__content)\b[^"'\n]*["']/g, code)) hits.push(b.index);
         for (const b of matches(/<Box\b[^>]*\bboxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}[^>]*\bborderRadius\s*=\s*["']full["'][^>]*\bbg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']/g, code)) hits.push(b.index);
+        // daisyUI writes the same dot as a tiny badge in a status color: badge-xs with
+        // badge-success and friends.
+        const daisyDotColors = ["badge-success", "badge-warning", "badge-error", "badge-info", "badge-primary", "badge-secondary", "badge-accent"];
+        for (const literal of code.includes("badge-xs") ? stringLiterals(code, stack) : []) {
+          if (!literal.closed || !literal.contents.includes("badge-xs")) continue;
+          const tokens = new Set(literal.contents.split(/\s+/));
+          if (!tokens.has("badge-xs") || !daisyDotColors.some((c) => tokens.has(c))) continue;
+          const end = literal.from + literal.contents.length + 1;
+          if (/^[^<>]*(?:\/>|>\s*<\/)/.test(code.slice(end, end + 200))) hits.push(literal.start);
+        }
         // Chakra's string spellings of the same 8px dot, with <Circle> or a sized <Box>.
         for (const b of matches(/<(?:Circle|Box)\b[^>]*\b(?:size|boxSize|w|width)\s*=\s*["'](?:8px|0\.5rem)["'][^>]*\b(?:bg|background)\s*=\s*["'][a-z]+\.\d{3}["']/g, code)) hits.push(b.index);
       }
