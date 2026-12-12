@@ -687,6 +687,16 @@ test("rtl-physical flags bare border-l, border-r and one-sided rounded corners (
   }
 });
 
+test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
+  const lines = (src) => linesFor("rtl-physical", src, "a.tsx");
+  // The call stands between the brace and the class string, and either argument may hold it.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ml-4 text-left", active && "font-bold")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("flex", active && "ml-4")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={clsx("pr-2")}>x</div>\n</div>;\n'), [2]);
+  // Logical classes inside the same call stay quiet.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
+});
+
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 p-2">x</div>\n', "a.html"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<p className="text-left">مرحبا بكم</p>\n', "a.tsx"), [1]);

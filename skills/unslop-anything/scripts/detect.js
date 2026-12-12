@@ -8084,6 +8084,27 @@ const rules = [
           break;
         }
       }
+      // className={cn("ml-4 text-left", active && "font-bold")} puts a call between the brace and
+      // the class string, so the loop above reads past it. Every string in the call counts, and
+      // the call is bounded so a huge object cannot be walked twice (issue #1434).
+      for (const m of matches(/(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/, code)) {
+        const open = code.indexOf("{", m.index);
+        const close = closeOf(code, open);
+        if (close <= open || close - open > 4000) continue;
+        const body = code.slice(open + 1, close);
+        const literal = /(["'`])([^"'`\n]*)\1/g;
+        let lit, at = -1;
+        while ((lit = literal.exec(body))) {
+          if (physical.test(lit[2])) {
+            at = open + 1 + lit.index + 1;
+            break;
+          }
+        }
+        if (at !== -1) {
+          hits.push(at);
+          break;
+        }
+      }
       // The physical offsets and corner radii are the same tell as the
       // margins (reference/rtl.md); the logical inset-inline-*, inset and
       // border-start-start-radius forms do not match (issue #1033).
