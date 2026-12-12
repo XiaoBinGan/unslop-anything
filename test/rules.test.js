@@ -706,6 +706,10 @@ test("template-punctuation reads an arrow icon component after a link or button 
     '<Button>Get started<ArrowRightIcon className="size-4" /></Button>',
     '<Link href="/pricing"><span>See pricing</span> <HiOutlineArrowNarrowRight /></Link>',
     '<button>Book a demo <Icons.ArrowRight /></button>',
+    // The escaped entity and the heavy-angle arrows are the same glued arrow (issue #1324).
+    '<a href="/docs">Read the docs -&gt;</a>',
+    '<a href="/docs">Read the docs \u203a</a>',
+    '<a href="/docs">Read the docs \u279c</a>',
   ]) assert.deepStrictEqual(linesFor("template-punctuation", src, "Hero.tsx"), [1], src);
   for (const src of [
     '<button aria-label="Next slide"><ArrowRight /></button>',
