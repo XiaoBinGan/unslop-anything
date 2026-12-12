@@ -2,32 +2,53 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
 const path = require("path");
 
 const probePath = path.join(__dirname, "..", "skills", "unslop-anything", "scripts", "dom-probe.js");
 
+test("the DOM probe leaves a link inside a sentence out of small targets (issue #1284)", (t) => {
+  const text = (nodeValue) => ({ nodeType: 3, nodeValue });
+  const control = (tagName, textContent, width, parentElement) => ({
+    tagName,
+    parentElement,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width, height: 19, right: width }),
+    textContent,
+    outerHTML: "<" + tagName.toLowerCase() + ">",
+  });
+  const body = { tagName: "BODY", childNodes: [] };
+  const sentence = { tagName: "P", childNodes: [] };
+  const terms = control("A", "terms", 36, sentence);
+  const privacy = control("A", "privacy policy", 91, sentence);
+  const help = control("A", "Help", 31, body);
+  sentence.childNodes = [text("By signing up you agree to our "), terms, text(" and "), privacy, text(".")];
+  body.childNodes = [text("\n  "), sentence, text("\n  "), help, text("\n  ")];
+  let controls = [terms, privacy, help];
+  body.querySelectorAll = (selector) => selector.startsWith("button,") ? controls : [];
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body,
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  assert.deepStrictEqual(require(probePath)().small, ["Help 31x19"]);
+
+  const prompt = { tagName: "P", childNodes: [] };
+  const ok = control("BUTTON", "OK", 30, prompt);
+  prompt.childNodes = [text("Press "), ok, text(" to go on.")];
+  controls = [ok];
+  assert.deepStrictEqual(require(probePath)().small, ["OK 30x19"]);
+});
+
 test("the DOM probe loads outside a browser and exports one function", () => {
   assert.strictEqual(typeof require(probePath), "function");
-});
-
-test("the probe exempts a target that sits inside a sentence (issue #1284)", () => {
-  const src = fs.readFileSync(probePath, "utf8");
-  // WCAG 2.5.8 waives a target whose size is set by the line height, so the small-target
-  // list has to skip a link that has text around it.
-  assert.match(src, /var inText = function/, "no inline-target exemption");
-  assert.match(src, /left\.length >= 20/, "the exemption does not measure the text around it");
-});
-
-test("the inline-target rule keeps standalone controls", () => {
-  // The same predicate the probe uses, so a regression in the condition fails here.
-  const inText = (tag, own, around) => /^(A|BUTTON)$/.test(tag) && around.length >= 20;
-  assert.strictEqual(inText("A", "terms", "By signing up you agree to our  and Privacy Policy."), true);
-  // A standalone link has nothing around it and stays in the list.
-  assert.strictEqual(inText("A", "Continue", ""), false);
-  assert.strictEqual(inText("A", "Continue", "   "), false);
-  // A button is not inline text either.
-  assert.strictEqual(inText("BUTTON", "OK", "Lorem ipsum dolor sit amet, consectetur."), true);
 });
 
 test("the DOM probe reads each aria-labelledby reference in order (issue #1282)", (t) => {
