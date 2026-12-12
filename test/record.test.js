@@ -113,7 +113,12 @@ test("record --check without a record, an unknown option, and a missing target a
     assert.match(none.stderr, /No wiring record/);
     assert.strictEqual(run(root, ["--nope"]).status, 1);
     assert.strictEqual(run(root, ["missing-folder"]).status, 1);
-    assert.strictEqual(run(root, ["--file"]).status, 1);
+    const noFile = run(root, ["--file"]);
+    assert.strictEqual(noFile.status, 1);
+    assert.match(noFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
+    const flagAsFile = run(root, ["--check", "--file", "--json"]);
+    assert.strictEqual(flagAsFile.status, 1);
+    assert.match(flagAsFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
   });
 });
 

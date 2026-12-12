@@ -171,7 +171,7 @@ function main(argv) {
   const fileAt = args.indexOf("--file");
   if (fileAt !== -1) {
     if (!args[fileAt + 1] || args[fileAt + 1].startsWith("--")) {
-      console.error(usage);
+      console.error(`Missing value for --file. Pass the path of the wiring record.\n\n${usage}`);
       return 1;
     }
     recordFile = args[fileAt + 1];
