@@ -1460,6 +1460,11 @@ test("--fail-on chooses which severity fails the scan", () => {
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on", "noticeable"]), 2);
     out = "";
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on", "minor"]), 2);
+    // the --flag=value form works the same (issue #1432)
+    out = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on=critical"]), 0);
+    out = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on=noticeable", "--platform=web", "--ignore=welcome-back,em-dash"]), 2);
   } finally {
     console.log = log;
   }
@@ -1472,6 +1477,12 @@ test("--fail-on chooses which severity fails the scan", () => {
     errOut = "";
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on"]), 1);
     assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on="]), 1);
+    assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--platform="]), 1);
+    assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
   } finally {
     console.error = err;
   }
