@@ -8014,7 +8014,7 @@ const rules = [
     fix: "Delete the sentence and let the control's own label say what it does. If the step needs a word, put it in the label: \"Send message\", not \"Use the form below to contact us\".",
     find({ code, stack }) {
       const narrated = new RegExp([
-        String.raw`\b(?:click|tap|press|hit|use|select|choose|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:buttons?|links?|icons?|form|fields?|toggle|switch|menu|tabs?|options?|dropdown|slider|checkbox(?:es)?)\s+(?:below|above|here)\b`,
+        String.raw`\b(?:click|tap|press|hit|use|select|choose|check|toggle|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:(?:[\w-]+|\+)\s+){0,2}?(?:buttons?|links?|icons?|form|fields?|bars?|box(?:es)?|toggle|switch|menu|tabs?|options?|dropdown|slider|checkbox(?:es)?)\s+(?:below|above|here)\b`,
         String.raw`\b(?:click|tap|press)\s+(?:below|above)\s+to\b`,
         String.raw`\b(?:below|above),?\s+you(?:['’]ll|\s+will|\s+can)?\s+(?:find|see)\b`,
         String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,

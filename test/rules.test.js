@@ -580,6 +580,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ['<Card description="Below you can find your recent invoices" />', "Billing.tsx"],
     ['Text("Tap the button below to continue")', "Onboarding.swift"],
     ['"cta_hint" = "Press the button below to sync.";', "Localizable.strings"],
+    ["<p>Use the search bar above to find a project.</p>", "Projects.tsx"],
+    ["<p>Check the box below to accept the terms.</p>", "Signup.tsx"],
+    ["<p>Tap the + button below to add a task.</p>", "Tasks.tsx"],
+    ["<p>Toggle the switch below to turn on alerts.</p>", "Settings.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
