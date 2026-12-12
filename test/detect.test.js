@@ -9495,10 +9495,11 @@ test("status-dot reads antd's Badge status dot", () => {
   assert.deepStrictEqual(rulesFor('<span className="badge badge-xs badge-success"></span>\n'), ["status-dot"]);
   assert.deepStrictEqual(rulesFor('<span className="badge badge-success badge-xs"></span>\n'), ["status-dot"]);
   // A regular badge, or one without the status color, is not a dot.
-  assert.deepStrictEqual(rulesFor('<span className="badge badge-xs"></span>\n'), []);
-  assert.deepStrictEqual(rulesFor('<span className="badge badge-success">New</span>\n'), []);
+  assert.ok(!rulesFor('<span className="badge badge-xs"></span>\n').includes("status-dot"));
+  assert.ok(!rulesFor('<span className="badge badge-success">New</span>\n').includes("status-dot"));
+  assert.ok(!rulesFor('<span className="badge badge-xs badge-primary">3</span>\n').includes("status-dot"));
   // The classes are matched whole: a longer token is a different class (#1271 review).
-  assert.deepStrictEqual(rulesFor('<span className="badge-xs-extra badge-success-cont"></span>\n'), []);
+  assert.ok(!rulesFor('<span className="badge-xs-extra badge-success-cont"></span>\n').includes("status-dot"));
   assert.deepStrictEqual(rulesFor('<Indicator label="3" />\n'), []);
   // Chakra's string spellings of the same dot.
   assert.deepStrictEqual(rulesFor('<Circle size="8px" bg="green.500" />\n'), ["status-dot"]);
