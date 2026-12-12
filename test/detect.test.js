@@ -1413,6 +1413,14 @@ test("--ignore errors cleanly when value is missing or followed by another flag"
       errOut,
       "Missing value for --ignore. Pass rule ids separated by commas; see --list-rules."
     );
+    // --platform and --fail-on report a missing value for a flag too, not an unknown value
+    // (issue #1368).
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--platform", "--json"]), 1);
+    assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on", "--json"]), 1);
+    assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
   } finally {
     console.error = err;
   }
