@@ -20,13 +20,24 @@
     var vis = function (e) { var r = box(e), s = cs(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
     var all = function (sel) { return [].slice.call(root.querySelectorAll(sel)).filter(vis); };
     var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
+    var hiddenIn = function (n, stop) {
+      for (var cur = n; cur && cur !== stop; cur = cur.parentElement) {
+        var st = cs(cur);
+        if (cur.getAttribute("aria-hidden") === "true" || cur.getAttribute("hidden") !== null || st.display === "none" || st.visibility === "hidden") return true;
+      }
+      return false;
+    };
     var name = function (e) {
       var ids = (e.getAttribute("aria-labelledby") || "").match(/\S+/g) || [];
       var referencedName = ids.map(function (id) {
         var target = doc.getElementById(id);
         return target ? (target.textContent || "").trim() : "";
       }).filter(Boolean).join(" ");
-      return (e.getAttribute("aria-label") || referencedName || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      var named = (e.getAttribute("aria-label") || referencedName || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      if (named || !e.querySelectorAll) return named;
+      return [].slice.call(e.querySelectorAll("img[alt]")).map(function (i) {
+        return hiddenIn(i, e) ? "" : (i.getAttribute("alt") || "").trim();
+      }).filter(Boolean).join(" ");
     };
 
     var controls = all(CONTROLS);
