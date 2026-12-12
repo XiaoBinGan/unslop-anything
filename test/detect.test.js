@@ -11973,6 +11973,9 @@ test("welcome-back reads the Spanish, Italian and French greetings", () => {
   assert.deepStrictEqual(rulesFor("<p>Salut, Ana</p>\n"), ["welcome-back"]);
   // A greeting aimed at nothing still stays quiet.
   assert.deepStrictEqual(rulesFor("<p>Hola, mundo</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Salut, ça va?</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Ciao, come stai?</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Ciao, ragazzi!</p>\n"), []);
 });
 
 test("welcome-back reads the Spanish greeting (#1259)", () => {

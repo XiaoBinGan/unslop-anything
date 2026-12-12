@@ -7148,7 +7148,7 @@ const rules = [
           // The comparison strips the accents, so "Mundó" and "World́" are still the same non-person
           // word as their plain spellings (#1259 review).
           const base = word && word[0].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-          if (base && ["world", "there", "everyone", "all", "mundo"].includes(base)) continue;
+          if (base && ["world", "there", "everyone", "all", "mundo", "ca", "come", "tutti", "ragazzi", "tout", "ola"].includes(base)) continue;
         }
         // In ERB, `<%-` is a trimmed control tag.
         if (m[0].includes("<%-") && !/\.ejs$/i.test(file)) continue;
