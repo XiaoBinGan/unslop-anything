@@ -768,3 +768,15 @@ test("em-dash flags an em dash between words in short interface copy", () => {
     [`<p>${"Long article prose that runs on and on, ".repeat(5)}and then — at last — it ends.</p>`, "Post.tsx"],
   ]) assert.ok(!flags("em-dash", src, file), src);
 });
+
+test("em-dash flags a dash right before an inline tag or expression (issue #1315)", () => {
+  for (const [src, file] of [
+    ['<p>Ship faster &mdash; <span className="text-primary">without the chaos</span></p>', "Hero.tsx"],
+    ["<p>Ship faster — <strong>no config</strong></p>", "Hero.tsx"],
+    ["<p>Ship faster &mdash; {tagline}</p>", "Hero.tsx"],
+  ]) assert.ok(flags("em-dash", src, file), src);
+  for (const [src, file] of [
+    ["<td>&mdash;</td>", "Table.tsx"],
+    ["<p>Ship faster &mdash;</p>", "Hero.tsx"],
+  ]) assert.ok(!flags("em-dash", src, file), src);
+});

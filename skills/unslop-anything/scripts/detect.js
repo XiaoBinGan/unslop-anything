@@ -8206,13 +8206,18 @@ const rules = [
     find({ code, stack }) {
       const hits = [];
       const dash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?(?=\p{L}|\p{N})/u;
+      const endDash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?$/u;
       for (const run of uiTextRuns(code, stack)) {
         // An object key (description: "...") is as often page metadata or a server message as copy.
         if (run.kind === "key") continue;
         if (run.tag && /^(?:title|code|pre|kbd|samp|blockquote|q|cite|script|style)$/i.test(run.tag)) continue;
         const text = run.text.trim();
         if (text.length > 160 || /[;=]/.test(text.replace(/&#?\w+;/g, ""))) continue;
-        const m = dash.exec(run.text);
+        let m = dash.exec(run.text);
+        if (!m && run.kind === "markup") {
+          const after = code.slice(run.start + run.text.length);
+          if (/^(?:<(?!\/)|\{)/.test(after)) m = endDash.exec(run.text);
+        }
         if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + 1);
       }
       return hits;
