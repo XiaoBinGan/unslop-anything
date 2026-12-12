@@ -100,6 +100,8 @@ test("accent-word reads MUI's Typography h1 with a colored Box span (issue #1365
     '<Typography variant="h1">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
     '<Typography variant="h2">Ship <Box component={"span"} color={"secondary.main"}>faster</Box></Typography>\n',
     '<Typography variant={"h3"}>Ship <Box component="span" color="primary.main">faster</Box> today</Typography>\n',
+    '<Typography component="h1" variant="h4">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
+    '<Typography variant="h1">Ship <Box component="span" sx={{ color: "primary.main" }}>faster</Box></Typography>\n',
   ];
   for (const src of flagged) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
   const quiet = [
