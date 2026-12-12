@@ -557,6 +557,16 @@ test("oops-error reads one adverb between went or gone and wrong (issue #1188)",
   assert.deepStrictEqual(lines("<p>Something went in the wrong direction</p>\n"), []);
 });
 
+test("oops-error and welcome-back read Portuguese and Italian", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Algo deu errado</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Qualcosa è andato storto</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Bem-vindo de volta, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bentornato, Ana</p>\n"), ["welcome-back"]);
+  // The English and Spanish forms keep their behaviour.
+  assert.deepStrictEqual(rulesFor("<p>Something went wrong</p>\n"), ["oops-error"]);
+});
+
 test("oops-error reads the non-English dead ends", () => {
   const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
   for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
@@ -578,6 +588,9 @@ test("oops-error reads the non-English dead ends", () => {
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
+  // The same dead end with "error" instead of "problem" (issue #822).
+  assert.deepStrictEqual(rulesFor("<p>There was an error.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>There has been an error.</p>\n"), ["oops-error"]);
   assert.deepStrictEqual(rulesFor("<Text>Something odd happened</Text>\n"), ["oops-error"]);
   // The same words in a sentence, and a line that says what to do next, stay quiet.
   assert.deepStrictEqual(rulesFor("<p>If there was a problem with the upload, we log it.</p>\n"), []);
@@ -784,6 +797,14 @@ test("buzzword-copy flags class and superlative filler", () => {
   assert.deepStrictEqual(rulesFor("<p>Industry-leading performance</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<p>An unparalleled experience</p>\n"), ["buzzword-copy"]);
   assert.deepStrictEqual(rulesFor("<h2>The Revolutionary War</h2>\n"), []);
+  // The marketing adjective reports next to a product word, and the historical event stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Revolutionary platform</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>a revolutionary approach</p>\n"), ["buzzword-copy"]);
+  // A class value is an identifier, not copy, even with a space in it.
+  assert.deepStrictEqual(rulesFor('<div class="revolutionary platform">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="revolutionary platform">x</div>\n'), []);
+  // A variable named className still holds copy (#1270 review).
+  assert.deepStrictEqual(rulesFor('const className = "revolutionary platform";\n'), ["buzzword-copy"]);
   // A technical phrase is not marketing filler.
   assert.deepStrictEqual(rulesFor("<p>The unmatched brace closes the block</p>\n"), []);
   // An identifier that happens to start with a phrase stays quiet.
@@ -10956,6 +10977,15 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   // Near miss: a LazyColumn virtualizes its rows, so the same loop stays quiet.
   const lazy = "@Composable\nfun A(items: List<Item>) {\n    LazyColumn {\n        items.forEachIndexed { i, item -> Row(item) }\n    }\n}\n";
   assert.deepStrictEqual(lines(lazy), []);
+});
+
+test("unvirtualized-list leaves a SwiftUI List alone", () => {
+  const lines = (src) => scanSource(src, "HomeView.swift", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  // List draws its rows on demand, like LazyVStack, so a ForEach inside one is virtualized.
+  assert.deepStrictEqual(lines("ScrollView {\n  List {\n    ForEach(items) { Row($0) }\n  }\n}\n"), []);
+  assert.deepStrictEqual(lines("ScrollView {\n  List(items) { item in\n    Row(item)\n  }\n}\n"), []);
+  // A VStack still lays every row out.
+  assert.deepStrictEqual(lines("ScrollView {\n  VStack {\n    ForEach(items) { Row($0) }\n  }\n}\n"), [1]);
 });
 
 test("unvirtualized-list catches Compose fastForEach and fastForEachIndexed in a scrolling Column (issue #1156)", () => {

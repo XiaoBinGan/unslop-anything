@@ -512,3 +512,225 @@ test("unverified-claim reads deeply nested elements around star runs the same (#
   const input = `<section aria-label="Rate this">${deep}\n<p>★★★★★</p>\n</section>\n<p>★★★★★</p>\n`;
   assert.deepStrictEqual(linesFor("unverified-claim", input, "a.tsx"), [4]);
 });
+
+// linesFor runs without a project kind; these rules apply to every platform anyway.
+const flags = (rule, src, file) => linesFor(rule, src, file).length > 0;
+
+test("edge-stripe flags a thick colored border on one side of a rounded or filled box", () => {
+  const yes = [
+    ['<div className="rounded-xl border border-l-4 border-l-violet-500 p-4">Tip</div>', "Tip.tsx"],
+    ['<div className="border-l-4 border-yellow-400 bg-yellow-50 p-4"><p>Heads up</p></div>', "Card.tsx"],
+    ['<div className={cn("rounded-lg p-4", "border-l-4 border-l-emerald-500", className)} />', "Card.tsx"],
+    ['<div class="rounded-lg border-t-4 border-indigo-500 bg-white p-6 shadow"></div>', "card.html"],
+    ['<div className="rounded-md border-s-[3px] border-s-[#0ea5e9] p-3">x</div>', "Card.tsx"],
+    ['<div style="border-left: 4px solid #6366f1; border-radius: 8px; padding: 16px">x</div>', "card.html"],
+    ['<div style={{ borderLeft: "4px solid #10b981", borderRadius: 12, padding: 16 }}>x</div>', "Card.tsx"],
+    ['const s = StyleSheet.create({ card: { borderLeftWidth: 4, borderLeftColor: "#6366f1", borderRadius: 12, padding: 16 } });', "Card.tsx"],
+    [".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"],
+    [".card { padding: 1rem; background: #fff; border-left-width: 0.25rem; border-left-color: var(--accent); }\n", "card.css"],
+    ['<style>.note { border-radius: 6px; border-inline-start: 5px solid tomato; }</style>', "Card.vue"],
+  ];
+  for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
+  assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
+});
+
+test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
+  const no = [
+    ['<blockquote className="rounded border-l-4 border-indigo-500 bg-indigo-50 pl-4">Quote</blockquote>', "Post.tsx"],
+    ['<td className="border-l-4 border-red-500 bg-red-50 px-3">x</td>', "Table.tsx"],
+    ['<div className="rounded-lg p-4 focus:border-l-4 focus:border-blue-500">x</div>', "Card.tsx"],
+    ['<div className="rounded-lg p-4 focus-visible:border-l-4 focus-visible:border-l-blue-500">x</div>', "Card.tsx"],
+    ['<a className={isActive ? "border-l-4 border-blue-500 bg-blue-50 px-3" : "px-3"}>x</a>', "Sidebar.tsx"],
+    ['<div className={cn("rounded px-3 py-2", isActive && "border-l-4 border-blue-500")}>x</div>', "Sidebar.tsx"],
+    ['<a href="/inbox" className="rounded border-l-4 border-blue-500 bg-blue-50 px-3 py-2">Inbox</a>', "Sidebar.tsx"],
+    ['<div aria-current="page" className="rounded border-l-4 border-blue-500 bg-blue-50 px-3">Inbox</div>', "Sidebar.tsx"],
+    ['<ol className="relative border-l-4 border-blue-200 pl-6 ml-3">x</ol>', "History.tsx"],
+    ['<div className="border-l-4 border-sky-500 pl-6 ml-3">x</div>', "History.tsx"],
+    ['<div className="rounded-lg border-l border-blue-500 p-4">x</div>', "Card.tsx"],
+    ['<div className="rounded-lg border-l-2 border-blue-500 p-4">x</div>', "Card.tsx"],
+    ['<div className="rounded-lg border-l-4 border-gray-300 p-4">x</div>', "Card.tsx"],
+    ['<div className="rounded-lg border-l-4 border-l-zinc-200 p-4">x</div>', "Card.tsx"],
+    ['<div role="alert" className="rounded border-l-4 border-red-500 bg-red-50 p-4">x</div>', "Form.tsx"],
+    ['<div className="rounded border-l-4 border-red-500 bg-red-50 p-4">x</div>', "Alert.tsx"],
+    ['<Callout className="rounded border-l-4 border-blue-500 p-4">x</Callout>', "Docs.tsx"],
+    ["blockquote {\n  padding: 16px;\n  border-radius: 4px;\n  border-left: 4px solid #6366f1;\n}\n", "post.css"],
+    [".nav-item.active {\n  padding: 8px; background: #eef;\n  border-left: 4px solid #6366f1;\n}\n", "nav.css"],
+    [".card {\n  padding: 16px; border-radius: 8px;\n  border-left: 1px solid #6366f1;\n}\n", "card.css"],
+    [".card {\n  padding: 16px; border-radius: 8px;\n  border-left: 4px solid #e5e7eb;\n}\n", "card.css"],
+    [".rail { border-left: 4px solid #6366f1; margin-left: 12px; }\n", "card.css"],
+    [".card { padding: 16px; border-radius: 8px; border: 4px solid #6366f1; }\n", "card.css"],
+  ];
+  for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
+});
+
+test("narrated-ui flags copy that describes the control next to it", () => {
+  const yes = [
+    ["<p>Click the button below to get started.</p>", "Hero.tsx"],
+    ['<p className="text-sm">Use the form below to reach our team.</p>', "Contact.tsx"],
+    ["<p>Fill out the form above and we will reply within a day.</p>", "contact.html"],
+    ["<p>Hover over a bar to see the value</p>", "Chart.tsx"],
+    ["<p>This chart shows signups per week.</p>", "Chart.tsx"],
+    ['<Card description="Below you can find your recent invoices" />', "Billing.tsx"],
+    ['Text("Tap the button below to continue")', "Onboarding.swift"],
+    ['"cta_hint" = "Press the button below to sync.";', "Localizable.strings"],
+  ];
+  for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
+  const no = [
+    ["<p>Couldn't load invoices. Retry or check your connection.</p>", "Billing.tsx"],
+    ['console.log("Click the button below to start");', "debug.ts"],
+    ["<p>Use the Export button to download a CSV.</p>", "Help.tsx"],
+    ["<button>Send message</button>", "Contact.tsx"],
+    ["// Click the button below to start\nconst a = 1;", "a.ts"],
+    ["<code>Click the button below to start</code>", "Docs.tsx"],
+  ];
+  for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
+});
+
+test("reassurance-note flags a line made only of boilerplate reassurance", () => {
+  assert.deepStrictEqual(linesFor("reassurance-note", '<button>Start trial</button>\n<p className="text-xs">No credit card required.</p>\n', "Hero.tsx"), [2]);
+  for (const src of ["<p>No credit card required · Cancel anytime</p>", "<small>No spam, ever. Unsubscribe at any time.</small>", '<p className="hint">No strings attached</p>']) {
+    assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
+  }
+  for (const src of [
+    "<p>Yes. You can cancel anytime from Settings and keep access until the period ends.</p>",
+    "<p>Free 14-day trial. No credit card required.</p>",
+    "<h3>Can I cancel anytime?</h3>",
+    'const terms = "No credit card required";',
+  ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
+});
+
+test("staccato-slogan flags one-word sentences in a row and leaves real sentences alone", () => {
+  for (const [src, file] of [
+    ["<h1>Plan. Track. Ship.</h1>", "Hero.tsx"],
+    ['const hero = { title: "Fast. Private. Yours." };', "copy.ts"],
+    ["<h2>\n  Write.\n  Review.\n  Publish.\n</h2>", "Hero.vue"],
+    ['{ "heroTitle": "Plan. Track. Ship." }', "app_en.arb"],
+  ]) assert.ok(flags("staccato-slogan", src, file), src);
+  for (const src of ["<h1>Plan your week.</h1>", "<p>Invalid email. Try again.</p>", "<h1>Build faster. Ship smarter.</h1>", "<p>Done. Saved.</p>", "<p>Step 1. Step 2. Step 3.</p>"]) {
+    assert.ok(!flags("staccato-slogan", src, "Hero.tsx"), src);
+  }
+});
+
+test("static-badge flags a New, Beta or Hot badge that renders whatever the state", () => {
+  for (const [src, file] of [
+    ['<a href="/changelog">Changelog <Badge>New</Badge></a>', "Nav.tsx"],
+    ['<span className="rounded-full bg-emerald-100 px-2 text-xs">Beta</span>', "Nav.tsx"],
+    ['<span class="badge">Hot</span>', "menu.html"],
+    ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
+    ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
+  ]) assert.ok(flags("static-badge", src, file), src);
+  for (const [src, file] of [
+    ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
+    ["{isBeta ? <Badge>Beta</Badge> : null}", "Nav.tsx"],
+    ['<span v-if="feature.isNew" class="badge">New</span>', "Nav.vue"],
+    ['{#if fresh}\n<span class="badge">New</span>\n{/if}', "Nav.svelte"],
+    ['{% if product.new %}<span class="badge">New</span>{% endif %}', "card.liquid"],
+    ["<button>New</button>", "Toolbar.tsx"],
+    ['{isNew && (\n  <div className="flex">\n    <Badge>New</Badge>\n  </div>\n)}', "Nav.tsx"],
+    ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
+    ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
+    ["<Badge>Paid</Badge>", "Orders.tsx"],
+  ]) assert.ok(!flags("static-badge", src, file), src);
+});
+
+test("decorative-numbering flags 01 and 02 labels on feature cards, not real steps", () => {
+  assert.deepStrictEqual(linesFor("decorative-numbering", '<div><span className="font-mono">01</span><h3>Fast</h3></div>\n<div><span className="font-mono">02.</span><h3>Private</h3></div>\n', "Features.tsx"), [1, 2]);
+  assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
+  assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
+  for (const [src, file] of [
+    ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],
+    ["<h2>How it works</h2><div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "Landing.tsx"],
+    ["<div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "HowItWorks.tsx"],
+    ["<div><span>01</span><h3>Fast</h3></div>", "Features.tsx"],
+    ["<ol><li>01</li><li>02</li></ol>", "List.tsx"],
+    ["<select><option>01</option><option>02</option></select>", "Expiry.tsx"],
+    ["<p>01</p><p>02</p>", "Grid.tsx"],
+  ]) assert.ok(!flags("decorative-numbering", src, file), src);
+});
+
+test("heavy-weight flags the first black weight in a file, on every stack", () => {
+  assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
+  for (const [src, file] of [
+    ['Text("Orders").fontWeight(.black)', "Orders.swift"],
+    ['Text("Orders").font(.system(size: 32, weight: .black))', "Orders.swift"],
+    ['Text("Orders", fontWeight = FontWeight.Black)', "Orders.kt"],
+    ["Text('Orders', style: TextStyle(fontWeight: FontWeight.w900))", "orders.dart"],
+    ["h1 { font-weight: 900; }", "app.css"],
+    ['const s = StyleSheet.create({ title: { fontWeight: "900" } });', "Orders.tsx"],
+  ]) assert.ok(flags("heavy-weight", src, file), src);
+  for (const [src, file] of [
+    ['<h1 className="font-semibold">Orders</h1>', "Orders.tsx"],
+    ['<span className="font-black">Acme</span>', "Logo.tsx"],
+    ['Text("x").foregroundColor(.black)', "Orders.swift"],
+    ["h1 { font-weight: 700; }", "app.css"],
+    ["Text('x', style: TextStyle(fontWeight: FontWeight.w700))", "orders.dart"],
+  ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
+test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[13px]">a</div>\n<div className="gap-[7px]">b</div>\n', "Card.tsx"), [1]);
+  assert.ok(flags("off-grid-spacing", '<div class="md:px-[15px]">a</div>', "card.html"));
+  assert.ok(flags("off-grid-spacing", ".card { @apply -mt-[9px]; }", "card.css"));
+  for (const src of [
+    '<div className="mt-[12px] gap-[2px] -mt-[1px] p-[3px]">x</div>',
+    '<div className="top-[13px] left-[7px] w-[13px] max-w-[13px] translate-y-[1px]">x</div>',
+    '<div className="mt-3 gap-2">x</div>',
+  ]) assert.ok(!flags("off-grid-spacing", src, "Card.tsx"), src);
+});
+
+test("count-up flags numbers that tick up from zero on load, not live changes", () => {
+  for (const src of [
+    '<CountUp end={10000} suffix="+" />',
+    "<NumberTicker value={2500} />",
+    "const { countUp } = useCountUp({ ref: counterRef, end: 1234 });",
+    'new CountUp("users", 5000).start();',
+    "const rounded = useTransform(count, Math.round);",
+    "const display = useTransform(count, (v) => Math.round(v));",
+    "useEffect(() => { animate(0, total, { duration: 2, onUpdate: (v) => setShown(v) }); }, []);",
+  ]) assert.ok(flags("count-up", src, "Stats.tsx"), src);
+  for (const src of [
+    "<CountUp start={prev} end={total} />",
+    "<CountUp end={total} preserveValue />",
+    'import CountUp from "react-countup";',
+    "<Counter value={cart.length} />",
+    "const x = useTransform(scrollY, [0, 100], [1, 0]);",
+  ]) assert.ok(!flags("count-up", src, "Stats.tsx"), src);
+});
+
+test("template-punctuation reads an arrow icon component after a link or button label", () => {
+  for (const src of [
+    '<a href="/docs">Read the docs <ArrowRight className="ml-2 h-4 w-4" /></a>',
+    '<Button>Get started<ArrowRightIcon className="size-4" /></Button>',
+    '<Link href="/pricing"><span>See pricing</span> <HiOutlineArrowNarrowRight /></Link>',
+    '<button>Book a demo <Icons.ArrowRight /></button>',
+  ]) assert.deepStrictEqual(linesFor("template-punctuation", src, "Hero.tsx"), [1], src);
+  for (const src of [
+    '<button aria-label="Next slide"><ArrowRight /></button>',
+    "<Button>Next <ChevronRight /></Button>",
+    '<a href="https://github.com/x">GitHub <ArrowUpRight /></a>',
+    '<a href="/docs"><ArrowRight /> Read the docs</a>',
+    "<p>Read the docs <ArrowRight /></p>",
+  ]) assert.deepStrictEqual(linesFor("template-punctuation", src, "Hero.tsx"), [], src);
+});
+
+test("em-dash flags an em dash between words in short interface copy", () => {
+  for (const [src, file] of [
+    ["<p>Fast deploys — no config.</p>", "Hero.tsx"],
+    ["<p>Fast deploys &mdash; no config.</p>", "index.html"],
+    ['<Card description="Ship faster — without the chaos" />', "Hero.tsx"],
+    ['"hero_title" = "Your week — sorted";', "Localizable.strings"],
+    ['<string name="tagline">Your week — sorted</string>', "strings.xml"],
+  ]) assert.ok(flags("em-dash", `${file === "strings.xml" ? '<resources xmlns:android="http://schemas.android.com/apk/res/android">' : ""}${src}${file === "strings.xml" ? "</resources>" : ""}`, file), src);
+  for (const [src, file] of [
+    ['<td>{value ?? "—"}</td>', "Table.tsx"],
+    ["<td>—</td>", "Table.tsx"],
+    ["<p>Open 9–5</p>", "Hours.tsx"],
+    ["<title>About — Acme</title>", "about.html"],
+    ["<p>— Jane, CEO</p>", "Quote.tsx"],
+    ["// Fast — simple\nconst a = 1;", "a.ts"],
+    ["const description = 'Build apps — fast';", "page.ts"],
+    ["export default { description: 'Weekly digest — traffic and feedback' };", "prompt.ts"],
+    ["<blockquote>Good tools stay out of the way — mostly.</blockquote>", "Post.tsx"],
+    [`<p>${"Long article prose that runs on and on, ".repeat(5)}and then — at last — it ends.</p>`, "Post.tsx"],
+  ]) assert.ok(!flags("em-dash", src, file), src);
+});

@@ -41,6 +41,7 @@ These break the web for real people. They are Critical or Noticeable, whatever t
 - A sidebar with an icon in a tinted square beside every item [`icon-tile`], or uneven row heights and gaps
 - Tables that are cards on desktop, or cards that should have been a table
 - `transition-all` [`transition-all`], cards that grow on hover [`hover-scale`], dots and badges that pulse or bounce forever (loading skeletons are fine) [`decorative-pulse`]
+- Panels and notices marked by a thick colored stripe down one side [`edge-stripe`], and "Hover over a bar to see the value" under a chart [`narrated-ui`]
 - Modals for things that should be a page or an inline edit; toasts for errors the user has to act on
 
 ### Sites
@@ -49,7 +50,8 @@ These break the web for real people. They are Critical or Noticeable, whatever t
 - "Learn more →" on every link and "Design · Engineering · Product" under every title [`template-punctuation`]
 - Testimonials with faces from a random-avatar service, placeholder images, Lorem ipsum [`placeholder-content`]
 - A hero that does not show the product, or shows a hand-drawn fake browser window
-- Three feature cards with an icon tile [`icon-tile`], a two-word title, and a sentence each, repeated for every section
+- Three feature cards with an icon tile [`icon-tile`], a two-word title, and a sentence each, repeated for every section, often numbered "01", "02", "03" [`decorative-numbering`]
+- A slogan of one-word sentences [`staccato-slogan`], "No credit card required" under every button [`reassurance-note`], a "New" badge that never expires [`static-badge`], and stats that count up from zero [`count-up`]
 - Logo walls, testimonial grids with stock avatars, "Trusted by 10,000+ teams", "10x faster" [`unverified-claim`]
 - A pricing table with a glowing "Most popular" card and a checklist that is the same on every plan
 - An email sign-up band at the end of every page, whatever the page is for
