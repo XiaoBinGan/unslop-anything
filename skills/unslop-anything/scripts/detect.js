@@ -4590,7 +4590,9 @@ const rules = [
       const value = String.raw`(?:\d[\d,.]*|\\\([^)\n]{1,40}\)|\$\{[^}\n]{1,40}\}|\{[^{}\n]{1,40}\})[-\s]?\p{L}{2,}`;
       const emoji = String.raw`(\p{Emoji_Presentation}|\p{Extended_Pictographic}️)`;
       const re = new RegExp(
-        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}`,
+        // The emoji often sits in its own span so it can be sized: <span>🚀</span> Fast deploys
+        // (issue #1323).
+        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}|(?<!\p{L})${emoji}\s*</span>\s*(?:\p{L}{2,}|${value})`,
         "u",
       );
       const hits = [];
