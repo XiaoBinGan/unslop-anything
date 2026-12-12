@@ -8370,9 +8370,12 @@ const rules = [
       // className={cn("ml-4 text-left", active && "font-bold")} puts a call between the brace and
       // the class string, so the loop above reads past it. Every string in the call counts, and
       // the call is bounded so a huge object cannot be walked twice (issue #1434).
+      let callEnd = -1;
       for (const m of matches(/(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/, code)) {
         const open = code.indexOf("{", m.index);
+        if (open < callEnd) continue;
         const close = closeOf(code, open);
+        callEnd = close;
         if (close <= open || close - open > 4000) continue;
         const body = code.slice(open + 1, close);
         const literal = /(["'`])([^"'`\n]*)\1/g;
