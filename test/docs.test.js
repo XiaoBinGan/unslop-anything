@@ -234,3 +234,9 @@ test("the issue forms ask for the rule id, a snippet, expected, actual and the f
   }
   assert.ok(readme.includes("/issues/new/choose"), "the README does not link the issue forms");
 });
+
+test("the README Update or remove section names hook --remove before deleting the skill folder", () => {
+  const section = readme.split("## Update or remove")[1]?.split(/\r?\n## /)[0] ?? "";
+  assert.match(section, /hook --remove/);
+  assert.match(section, /hook --remove --project/);
+});
