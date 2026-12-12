@@ -57,6 +57,24 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.deepStrictEqual(values(source, "a.tsx"), [
     "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
+
+  // Flutter's Navigator and go_router (issue #1354)
+  const dart = [
+    "Navigator.pushNamed(context, '/settings');",
+    "Navigator.of(context).pushNamed('/billing');",
+    "Navigator.pushReplacementNamed(context, '/login');",
+    "context.go('/profile');",
+    "context.push('/orders');",
+    "GoRouter.of(context).go('/cart');",
+    "items.push('featured');",
+    "stream.go('/nope');",
+  ].join("\n");
+  assert.deepStrictEqual(values(dart, "a.dart"), [
+    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings",
+  ]);
+  const started = Date.now();
+  for (const src of ["Navigator.of(".repeat(100000), "Navigator.of(" + "a".repeat(500000), "context.go(".repeat(100000), "Navigator . of ( x ) . pushNamed ( a , ".repeat(30000)]) extract(src, "a.dart");
+  assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
 });
 
 test("record reads native handlers, test tags and routes", () => {
