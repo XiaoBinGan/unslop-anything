@@ -9,18 +9,26 @@ function finish(output) {
   process.exit(0);
 }
 
-function inUnslopProject(file) {
+function projectRootFor(file) {
   let dir = path.dirname(path.resolve(file));
   for (;;) {
     for (const name of [".unslop-anything", ".unslopovich"]) {
       try {
-        if (fs.statSync(path.join(dir, name)).isDirectory()) return true;
+        if (fs.statSync(path.join(dir, name)).isDirectory()) return dir;
       } catch {}
     }
     const up = path.dirname(dir);
-    if (up === dir) return false;
+    if (up === dir) return null;
     dir = up;
   }
+}
+
+function isTestOrStory(file, root, { TEST_FILE, TEST_FILE_NATIVE, TEST_DIR }) {
+  const name = path.basename(file);
+  if (TEST_FILE.test(name) || TEST_FILE_NATIVE.test(name)) return true;
+  const rel = path.relative(path.resolve(root), path.dirname(path.resolve(file)));
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return false;
+  return rel.split(path.sep).some((part) => TEST_DIR.test(part));
 }
 
 function run() {
@@ -32,12 +40,15 @@ function run() {
   }
   const file = payload && payload.tool_input && payload.tool_input.file_path;
   if (typeof file !== "string" || !file) return finish();
-  const { scan, stackForFile } = require("./detect.js");
-  if (!stackForFile(file) || !fs.existsSync(file)) return finish();
-  if (!process.argv.includes("--always") && !inUnslopProject(file)) return finish();
+  const detect = require("./detect.js");
+  if (!detect.stackForFile(file) || !fs.existsSync(file)) return finish();
+  const always = process.argv.includes("--always");
+  const projectRoot = projectRootFor(file);
+  if (!always && !projectRoot) return finish();
+  if (isTestOrStory(file, projectRoot || process.cwd(), detect)) return finish();
   let findings;
   try {
-    findings = scan([file]).findings;
+    findings = detect.scan([file]).findings;
   } catch {
     return finish();
   }
