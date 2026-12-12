@@ -81,6 +81,11 @@ test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  // Compose text fields, switches and dialogs name their handlers differently (issue #1433).
+  assert.deepStrictEqual(
+    values('TextField(value = name, onValueChange = { name = it })\nSwitch(checked = on, onCheckedChange = { on = it })\nAlertDialog(onDismissRequest = { show = false })\n', "a.kt"),
+    ["handler onCheckedChange on", "handler onDismissRequest show", "handler onValueChange name"]
+  );
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
