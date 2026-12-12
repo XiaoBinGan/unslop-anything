@@ -273,6 +273,22 @@ test("--dir inside the skill folder, or around it, is refused and the package is
   }
 });
 
+test("--dir pointing at an installed skill folder refuses instead of nesting a second copy (issue #1309)", () => {
+  const home = tmp("unslop-home-");
+  try {
+    const first = install(["--agent", "claude"], { home, cwd: home });
+    assert.strictEqual(first.status, 0, first.stderr);
+    const skillsDir = path.join(home, ".claude", "skills");
+    const installedDir = path.join(skillsDir, "unslop-anything");
+    const second = install(["--dir", installedDir], { home, cwd: home });
+    assert.strictEqual(second.status, 1);
+    assert.ok(second.stderr.includes(`${installedDir} is the skill folder itself. Pass the folder that holds it: ${skillsDir}`), second.stderr);
+    assert.ok(!fs.existsSync(path.join(installedDir, "unslop-anything")));
+  } finally {
+    rmAll(home);
+  }
+});
+
 test("--dir behind a link into, onto or above the skill folder is refused and the package is untouched", () => {
   const outer = tmp("unslop-outer-");
   const aliases = tmp("unslop-alias-");
