@@ -8072,14 +8072,35 @@ const rules = [
     fix: "Say what the product does for the user in one plain sentence, or let the product name and a screenshot carry it.",
     find({ code, stack }) {
       const slogan = /^(?:\p{Lu}[\p{Ll}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Ll}'’-]+[.!]$/u;
+      const inlineGap = /^\s*(?:<\/?(?:span|em|strong|b|i|mark|br)(?=[\s/>])[^<>]*>\s*)+$/i;
       const hits = [];
+      const markupRuns = [];
       for (const run of uiTextRuns(code, stack)) {
+        if (run.kind === "markup") {
+          markupRuns.push(run);
+          continue;
+        }
         const text = run.text.trim();
         if (!slogan.test(text)) continue;
         const at = run.start + run.text.indexOf(text);
         if (shownRun(code, stack, at)) hits.push(at);
       }
-      return hits;
+      for (let i = 0; i < markupRuns.length; i++) {
+        const first = markupRuns[i];
+        let combined = first.text.trim();
+        let prevEnd = first.start + first.text.length;
+        let j = i + 1;
+        while (j < markupRuns.length && inlineGap.test(code.slice(prevEnd, markupRuns[j].start))) {
+          combined += " " + markupRuns[j].text.trim();
+          prevEnd = markupRuns[j].start + markupRuns[j].text.length;
+          j++;
+        }
+        i = j - 1;
+        if (!slogan.test(combined)) continue;
+        const at = first.start + (first.text.length - first.text.trimStart().length);
+        if (shownRun(code, stack, at)) hits.push(at);
+      }
+      return hits.sort((a, b) => a - b);
     },
   },
   {
