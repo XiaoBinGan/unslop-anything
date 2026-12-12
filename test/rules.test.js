@@ -280,6 +280,8 @@ const hostile = [
   ["status-dot", "js", '"' + repeat("badge-xs ", 72000)],
   ["status-dot", "js", '<span className="' + repeat("badge-xs ", 288000) + '"></span>'],
   ["status-dot", "js", repeat('"badge-xs badge-success" ', 200000)],
+  ["static-badge", "js", "<" + repeat("Chip.", 300000)],
+  ["static-badge", "js", "<Chip" + repeat(" a", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -621,6 +623,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<span class="badge">Hot</span>', "menu.html"],
     ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
     ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
+    // MUI writes the text in a prop instead of between the tags (issue #1322).
+    ['<Chip label="New" />', "Nav.tsx"],
+    ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
+    ["<Chip label={'Beta'} />", "Nav.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -633,6 +639,12 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
+    // A prop that carries state is not a hard-coded badge.
+    ["<Chip label={status} />", "Nav.tsx"],
+    ['<Chip label="Stable" />', "Nav.tsx"],
+    ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
+    ['<Chip label="Paid" size="small" />', "Nav.tsx"],
+    ['<input label="New" />', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 
