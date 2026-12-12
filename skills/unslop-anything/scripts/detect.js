@@ -6432,6 +6432,12 @@ const rules = [
           /(?:^|\s)(?:(?:intersect|motion-safe|sm|md|lg|xl|2xl|dark):)*animate-fade-(?:up|down|left|right)(?:\s|$)/.test(classes);
         if (v4 || v3 || twAnimated) add(m.index);
       }
+      // Svelte's own transitions slide every block in: <section in:fly={{ y: 20 }}>
+      // (issue #1436). in: and transition: both run on mount; out: runs on the way out,
+      // and fade only changes opacity, so neither counts here.
+      for (const m of matches(/(?<![\w.-])(?:in|transition):(?:fly|slide|scale|blur|draw)(?=[\s=|/>}])/g, code)) {
+        add(m.index);
+      }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
   },

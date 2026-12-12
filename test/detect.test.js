@@ -10488,6 +10488,17 @@ test("entrance-everywhere flags the same entrance on three or more blocks", () =
   assert.deepStrictEqual(entrances(once, "a.tsx"), []);
 });
 
+test("entrance-everywhere reads Svelte's own transitions (issue #1436)", () => {
+  const lines = (src) => scanSource(src, "App.svelte", { kind: "web" }).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  // in: and transition: both run on mount, on every block.
+  assert.deepStrictEqual(lines('<section in:fly={{ y: 20 }}>a</section>\n<section in:fly={{ y: 20 }}>b</section>\n<section in:fly={{ y: 20 }}>c</section>\n'), [1]);
+  assert.deepStrictEqual(lines('<section transition:fly={{ y: 20 }}>a</section>\n<section transition:fly={{ y: 20 }}>b</section>\n<section transition:slide>c</section>\n'), [1]);
+  // Two blocks are a choice, out: runs on the way out, and fade only changes opacity.
+  assert.deepStrictEqual(lines('<section in:fly={{ y: 20 }}>a</section>\n<section in:fly={{ y: 20 }}>b</section>\n'), []);
+  assert.deepStrictEqual(lines('<section out:fly={{ y: 20 }}>a</section>\n<section out:fly={{ y: 20 }}>b</section>\n<section out:fly={{ y: 20 }}>c</section>\n'), []);
+  assert.deepStrictEqual(lines('<section in:fade>a</section>\n<section in:fade>b</section>\n<section in:fade>c</section>\n'), []);
+});
+
 test("entrance-everywhere keys each hit to the tag it sits in, past a < in an attribute", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
   // A comparison inside an attribute expression is not a tag, so the Motion
