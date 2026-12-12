@@ -8037,7 +8037,7 @@ const rules = [
     message: "Boilerplate reassurance on its own line (\"No credit card required\", \"Cancel anytime\", \"No spam\").",
     fix: "Delete it. If it is a real policy the user weighs, state it once where they decide, with the terms: \"Cancel from Settings, billing stops at the end of the month\".",
     find({ code, stack }) {
-      const reassurance = /\bno (?:credit )?card(?: (?:required|needed|necessary|details))?\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b/gi;
+      const reassurance = /\bno (?:credit[- ])?card(?: (?:required|needed|necessary|details))?\b|\bno (?:sign[- ]?up|account) (?:required|needed|necessary)\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b/gi;
       const hits = [];
       for (const run of uiTextRuns(code, stack)) {
         const text = run.text.trim();

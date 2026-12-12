@@ -595,12 +595,21 @@ test("narrated-ui flags copy that describes the control next to it", () => {
 
 test("reassurance-note flags a line made only of boilerplate reassurance", () => {
   assert.deepStrictEqual(linesFor("reassurance-note", '<button>Start trial</button>\n<p className="text-xs">No credit card required.</p>\n', "Hero.tsx"), [2]);
-  for (const src of ["<p>No credit card required · Cancel anytime</p>", "<small>No spam, ever. Unsubscribe at any time.</small>", '<p className="hint">No strings attached</p>']) {
+  for (const src of [
+    "<p>No credit card required · Cancel anytime</p>",
+    "<p className=\"text-xs\">No credit-card required</p>",
+    "<p className=\"text-xs\">No signup required</p>",
+    "<p className=\"text-xs\">No sign-up required.</p>",
+    "<p className=\"text-xs\">No account required</p>",
+    "<small>No spam, ever. Unsubscribe at any time.</small>",
+    '<p className="hint">No strings attached</p>',
+  ]) {
     assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
   }
   for (const src of [
     "<p>Yes. You can cancel anytime from Settings and keep access until the period ends.</p>",
     "<p>Free 14-day trial. No credit card required.</p>",
+    "<p>Free 14-day trial. No signup required.</p>",
     "<h3>Can I cancel anytime?</h3>",
     'const terms = "No credit card required";',
   ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
