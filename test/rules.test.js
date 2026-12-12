@@ -325,6 +325,8 @@ const hostile = [
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
   ["heavy-weight", "js", repeat("styled.h1`font-weight:  9", 300000)],
+  ["heavy-weight", "css", "h1 { font: " + repeat("italic ", 300000)],
+  ["heavy-weight", "web", repeat("<h1 style=\"font: normal 900", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -850,6 +852,26 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
     ["h1 { font-weight: 700; }", "app.css"],
     ["Text('x', style: TextStyle(fontWeight: FontWeight.w700))", "orders.dart"],
   ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
+test("heavy-weight reads a 900 weight in the font shorthand", () => {
+  for(const [src, file] of [
+    ["h1 { font: 900 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font: italic 900 48px Inter; }\n", "hero.css"],
+    ['<h1 style="font: 900 48px Inter">A</h1>\n', "index.html"],
+    ["<style>h1 { font: 900 3rem Inter }</style>\n", "Hero.vue"],
+    ['<h1 style={{ font: "900 48px Inter" }}>A</h1>\n', "Hero.tsx"],
+  ]) {
+    assert.ok(flags("heavy-weight", src, file), src);
+  }
+
+  for(const [src, file] of [
+    ["h1 { font: 700 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font-size: 900px; }\n", "hero.css"],
+    ["h1 { font: 900 48px Inter; }\n", "Logo.css"],
+  ]) {
+    assert.ok(!flags("heavy-weight", src, file), src);
+  }
 });
 
 test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
