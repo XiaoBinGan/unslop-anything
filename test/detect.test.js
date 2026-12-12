@@ -11736,6 +11736,9 @@ test("zoom-disabled reads the iOS gesturestart preventDefault that blocks pinch 
   assert.deepStrictEqual(lines("window.addEventListener('gestureend', e => { e.preventDefault() }, { passive: false });\n"), [1]);
   assert.deepStrictEqual(lines("useEffect(() => {\n  document.body.addEventListener(`gesturestart`, (e) => e.preventDefault());\n}, []);\n", "App.tsx"), [2]);
   assert.deepStrictEqual(lines('<script>\n  document.addEventListener("gesturestart", (e) => e.preventDefault());\n</script>\n', "index.html"), [2]);
+  // The same snippet on the root element blocks pinch zoom too (issue #1438).
+  assert.deepStrictEqual(lines('document.documentElement.addEventListener("gesturestart", (e) => e.preventDefault());\n'), [1]);
+  assert.deepStrictEqual(lines("document.documentElement.addEventListener('gesturechange', (e) => { e.preventDefault(); }, { passive: false });\n"), [1]);
   // The viewport form still reports.
   assert.deepStrictEqual(lines('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">\n', "index.html"), [1]);
   // A listener that watches the gesture without cancelling it, or another element's gesture, stays quiet.
