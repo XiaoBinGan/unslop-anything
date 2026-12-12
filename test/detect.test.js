@@ -10565,6 +10565,8 @@ test("entrance-everywhere reads Svelte's own transitions (issue #1436)", () => {
   assert.deepStrictEqual(lines('<section in:fly={{ y: 20 }}>a</section>\n<section in:fly={{ y: 20 }}>b</section>\n'), []);
   assert.deepStrictEqual(lines('<section out:fly={{ y: 20 }}>a</section>\n<section out:fly={{ y: 20 }}>b</section>\n<section out:fly={{ y: 20 }}>c</section>\n'), []);
   assert.deepStrictEqual(lines('<section in:fade>a</section>\n<section in:fade>b</section>\n<section in:fade>c</section>\n'), []);
+  // A toast or a dialog in an {#if} block really appears, so it does not count.
+  assert.deepStrictEqual(lines("{#if saved}<div in:fly={{ y: 20 }}>Saved</div>{/if}\n{#if failed}<div in:fly={{ y: 20 }}>Failed</div>{/if}\n{#if open}<dialog transition:scale>Hi</dialog>{/if}\n"), []);
 });
 
 test("entrance-everywhere keys each hit to the tag it sits in, past a < in an attribute", () => {
