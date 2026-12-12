@@ -2,7 +2,7 @@
 
 The detector is the part of unslop-anything that reads code. Want to fix a rule or add one? Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
-Forty-five rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
+Fifty-five rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
 
 ```bash
 npx unslop-anything detect src/
@@ -12,9 +12,9 @@ npx unslop-anything detect --list-rules           # every rule and its fix
 npx unslop-anything --version                     # the installed version, for bug reports
 ```
 
-It catches purple gradients and the project template's leftover purple, nested cards, decorative status dots, gradient text, glow shadows, emoji icons, unvirtualized lists, text that ignores the user's font size, disabled back gestures, hamburger menus, hover in a touch app, keyboards covering inputs, invented stats, and "Oops! Something went wrong".
+It catches purple gradients and the project template's leftover purple, nested cards, decorative status dots, gradient text, glow shadows, emoji icons, unvirtualized lists, text that ignores the user's font size, disabled back gestures, hamburger menus, hover in a touch app, keyboards covering inputs, invented stats, black font weights, and "Oops! Something went wrong". In copy it also reads "Click the button below to...", "No credit card required" on a line of its own, "Plan. Track. Ship." and em dashes.
 
-On the web it adds clickable divs, removed focus rings, controls styled on hover and never on focus, disabled zoom, images without alt text, tracked-caps eyebrows, one accent-colored word in a heading, meta joined with middle dots and "Learn more →", icons in tinted squares, `transition-all`, animated widths and heights, cards that grow on hover, things that pulse forever, content hidden until a script runs, left and right on a right-to-left page, faces from random-avatar services and Lorem ipsum, and "Trusted by 10,000+ teams".
+On the web it adds clickable divs, removed focus rings, controls styled on hover and never on focus, disabled zoom, images without alt text, tracked-caps eyebrows, one accent-colored word in a heading, meta joined with middle dots and "Learn more →" (typed or drawn with an arrow icon), icons in tinted squares, a thick colored stripe down one side of a card, "New" badges that never go away, "01" and "02" over feature cards, spacing like `mt-[13px]`, stats that count up from zero, `transition-all`, animated widths and heights, cards that grow on hover, things that pulse forever, content hidden until a script runs, left and right on a right-to-left page, faces from random-avatar services and Lorem ipsum, and "Trusted by 10,000+ teams".
 
 It reads the nearest `package.json` to tell a phone app from a website, so hover is a problem in your Expo app and fine on your Next.js site. Swift, Kotlin, Dart and Android XML files do not inherit a website platform from that file; mobile and universal package settings still apply. A plain HTML and CSS site with no `package.json` that names a framework gets every rule, phone-only ones included, until you pass `--platform web`. `--platform web`, `--platform mobile`, or `--platform universal` settles it when it guesses wrong. Use `universal` when the project ships to both phone and web (React Native Web, Expo web). Phone-only rules, such as hover-only, are skipped.
 

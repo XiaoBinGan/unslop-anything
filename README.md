@@ -32,6 +32,9 @@ Works in Claude Code, Codex, Cursor, OpenCode, Gemini CLI and GitHub Copilot ([i
 
 ![Before: a purple gradient dashboard with sparkles, an AI promo, invented stats and an ad in the middle of the screen. After: the same app as a native Android zone list with search, swipe actions for purge cache and DNS, a pending zone labeled in words, and one Add site button](docs/before-after.png)
 
+> [!IMPORTANT]
+> **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
+
 ## A real run
 
 We ran it on [QuizHub](https://github.com/ramkrishnajha5/QuizHub), an open-source quiz app, and changed nothing by hand:
@@ -130,7 +133,7 @@ About a quarter of complaints are things a design and front-end pass can fix, so
 
 ## The detector
 
-The skill comes with 45 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
+The skill comes with 55 detector rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind. No model, no network, no dependencies. It also runs on its own:
 
 ```bash
 npx unslop-anything detect src/
@@ -168,7 +171,7 @@ The action runs the detector from the tag you pin, so the rules only change when
 - **It won't fix your bugs.** The biggest complaint in the study is "it's broken". That's your test suite's job.
 - **Taste is still taste.** The rules come from reviews and platform guidelines, but the final call on how your app looks is yours. Write it in the chart.
 
-If something it flags is wrong, [open an issue](https://github.com/erkamyaman/unslop-anything/issues) with the line. False positives get fixed first.
+If something it flags is wrong, or it misses a tell, [open an issue](https://github.com/erkamyaman/unslop-anything/issues/new/choose) with the line. False positives get fixed first.
 
 Want to hear when a new version is out? Star the repo, then **Watch → Custom → Releases**.
 

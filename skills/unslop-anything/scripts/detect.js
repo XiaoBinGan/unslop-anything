@@ -3130,7 +3130,8 @@ function skipSpaces(text, i) {
 
 // Blank the bodies of LazyVStack, LazyHStack, LazyVGrid and LazyHGrid so their rows do not count (issue #844).
 function withoutLazyBodies(text, budget = { spent: 0 }) {
-  const lazy = /\bLazy[VH](?:Stack|Grid)\b/g;
+  // SwiftUI's List is lazy too, so a ForEach inside one draws its rows on demand (#1159 follow-up).
+  const lazy = /\bLazy[VH](?:Stack|Grid)\b|\bList(?=\s*[({])/g;
   const out = text.split("");
   let skippedUntil = 0;
   for (let m; (m = lazy.exec(text)); ) {
@@ -3201,6 +3202,202 @@ function paddedByWholeViewInsets(code) {
     if (wholeInsets.test(code.slice(m.index + m[0].length, end))) return true;
   }
   return false;
+}
+
+// ---------- helpers for edge-stripe, the copy rules and static-badge ----------
+
+// Tailwind color names that carry a hue, and the semantic tokens kits use for an accent.
+// Neutrals (gray, slate, zinc, black, white, border, muted, ...) are not in it.
+const TW_HUE = "(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|primary|accent|brand|destructive|success|warning|danger|info|error)";
+const TW_SIDE_WIDTH = /^(?:(?:sm|md|lg|xl|2xl|dark):)*border-([lrtbse])-(?:(\d{1,2})|\[(\d*\.?\d+)(px|rem)\])$/;
+const TW_SIDE_COLOR = new RegExp(String.raw`^(?:(?:sm|md|lg|xl|2xl|dark):)*border(?:-([lrtbse]))?-(?:${TW_HUE}(?:-\d{2,3})?(?:\/\d+)?|\[([^\]]+)\])$`);
+const EDGE_QUIET_TAG = /^(?:blockquote|q|td|th|tr|thead|tbody|table|li|ol|ul|a|Link|NavLink|NuxtLink|RouterLink|router-link|nuxt-link|button|Button|input|textarea|select|hr|nav|[\w.]*(?:Alert|Callout|Toast|Admonition|Tab|NavItem|MenuItem|Quote|Timeline)[\w.]*)$/;
+const EDGE_QUIET_FILE = /alert|callout|toast|banner|notice|admonition|timeline|quote/i;
+const EDGE_QUIET_SELECTOR = /blockquote|\bq\b|\btd\b|\bth\b|\btr\b|table|\bli\b|\bhr\b|:focus|:hover|:active|:checked|\.active|active\b|selected|current|aria-|\bnav|menu|tab|timeline|alert|callout|toast|admonition|quote|notice/i;
+
+// A CSS color value that carries a hue: a saturated hex or color function, a named color that
+// is not a neutral, or a custom property named for an accent. Unknown values count as neutral.
+function huedCssColor(value) {
+  const v = value.trim();
+  const hex = [...hexColors(v, "css"), ...cssFunctionColors(v)];
+  if (hex.length) return hex.some(isSaturated);
+  const variable = /^var\(\s*--([\w-]+)/.exec(v);
+  if (variable) return /accent|primary|brand|success|warning|danger|info|error|highlight/i.test(variable[1]) && !/muted|border|neutral|gray|grey/i.test(variable[1]);
+  if (/^(?:transparent|currentcolor|inherit|initial|unset|none|black|white|silver|gray|grey|gainsboro|whitesmoke|lightgr[ae]y|darkgr[ae]y|dimgr[ae]y|slategr[ae]y)$/i.test(v)) return false;
+  return /^[a-z]{3,20}$/i.test(v);
+}
+
+// A CSS length in px, or NaN: "4px", "0.25rem", "thick".
+function cssPixels(value) {
+  if (/^thick$/i.test(value)) return 5;
+  if (/^medium$/i.test(value)) return 3;
+  const m = /^(\d*\.?\d+)(px|rem|em)?$/i.exec(value);
+  if (!m) return NaN;
+  if (!m[2]) return Number(m[1]);
+  return /rem|em/i.test(m[2]) ? Number(m[1]) * 16 : Number(m[1]);
+}
+
+// The sides of one declaration block that carry a thick (3px or more) colored border, read from
+// the border-left / border-inline-start shorthand or the width and color longhands. It takes
+// [property, value] pairs, so a stylesheet, a style attribute and a JS style object (through
+// jsStyleDeclarations) are read the same way.
+function thickHuedSides(decls) {
+  const sides = new Map();
+  const side = (name) => (sides.get(name) ?? sides.set(name, {}).get(name));
+  for (const [prop, value] of decls) {
+    const short = /^border-(left|right|top|bottom|inline-start|inline-end|block-start|block-end)$/.exec(prop);
+    if (short) {
+      const parts = value.trim().split(/\s+(?![^(]*\))/);
+      const s = side(short[1]);
+      for (const part of parts) {
+        if (/^(?:solid|double|dashed|dotted|groove|ridge|inset|outset)$/i.test(part)) continue;
+        const px = cssPixels(part);
+        if (!Number.isNaN(px)) s.width = px;
+        else s.color = part;
+      }
+      continue;
+    }
+    const long = /^border-(left|right|top|bottom|inline-start|inline-end|block-start|block-end)-(width|color)$/.exec(prop);
+    if (long) side(long[1])[long[2]] = long[2] === "width" ? cssPixels(value.trim()) : value;
+  }
+  return [...sides.entries()].filter(([, s]) => s.width >= 3 && s.color !== undefined && huedCssColor(s.color)).map(([name]) => name);
+}
+
+// Whether a declaration block draws a box a stripe can sit on: rounded corners, or padding
+// with a background or a shadow.
+function cssCardBox(decls) {
+  const has = (re) => decls.some(([prop, value]) => re.test(prop) && !/^(?:0|0px|none|transparent)$/i.test(value.trim()));
+  return has(/^border-radius$/) || (has(/^padding(?:-|$)/) && has(/^(?:background(?:-color)?|box-shadow|elevation)$/));
+}
+
+function cssDeclarations(body) {
+  const out = [];
+  for (const piece of body.split(";")) {
+    const colon = piece.indexOf(":");
+    if (colon === -1) continue;
+    const prop = piece.slice(0, colon).trim().toLowerCase();
+    if (!/^[a-z-]+$/.test(prop)) continue;
+    out.push([prop, piece.slice(colon + 1).replace(/!important/i, "").trim()]);
+  }
+  return out;
+}
+
+// The top-level keys of a JS object body as CSS declarations: borderLeftWidth: 4 becomes
+// ["border-left-width", "4"]. Nested objects and calls are skipped.
+function jsStyleDeclarations(body) {
+  const out = [];
+  let depth = 0;
+  let flat = "";
+  for (const ch of body) {
+    if ("([{".includes(ch)) depth++;
+    flat += depth > 0 ? " " : ch;
+    if (")]}".includes(ch)) depth = Math.max(0, depth - 1);
+  }
+  for (const m of flat.matchAll(/([A-Za-z]+)\s*:\s*(?:(["'`])([^"'`\n]*)\2|(-?\d*\.?\d+))/g)) {
+    const prop = m[1].replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/^border-(start|end)(?=-|$)/, "border-inline-$1");
+    out.push([prop, m[3] ?? m[4]]);
+  }
+  return out;
+}
+
+const UI_TEXT_ATTRIBUTE = /(?<![\w-])(?<!\b(?:const|let|var|this\.)\s*)(?:title|label|description|subtitle|caption|helperText|helper-text|hint|message|tagline|heading|subheading|eyebrow|footnote|cta|text|aria-label)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(["'`])((?:(?!\3)[^\\\n]|\\.)*)\3\s*\})/g;
+const UI_TEXT_KEY = /(?<![\w$.-])(?:title|label|description|subtitle|caption|message|tagline|heading|subheading|eyebrow|footnote|cta|text|body|note)\s*:\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
+const UI_TEXT_CALL = /\b(?:Text|Label|Button|navigationTitle|Tooltip)\s*\(\s*(?:text\s*=\s*)?(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
+
+// The copy a person reads, as { start, text, tag, kind }: text between markup tags (with the
+// name of the tag that opens the run), and string literals the code hands to the screen (a
+// Text("...") call, a title or label prop, a title: key); `kind` says which. Script and style
+// blocks and Astro frontmatter are left out. In a localization file every string counts. The
+// four copy rules that read it run on the same file in a row, so the last result is kept.
+let uiTextRunsCache = { code: null, stack: null, runs: null };
+function uiTextRuns(code, stack) {
+  if (uiTextRunsCache.code === code && uiTextRunsCache.stack === stack) return uiTextRunsCache.runs;
+  const runs = readUiTextRuns(code, stack);
+  uiTextRunsCache = { code, stack, runs };
+  return runs;
+}
+
+function readUiTextRuns(code, stack) {
+  const runs = [];
+  if (stack === "css") return runs;
+  if (stack === "localized") {
+    for (const lit of stringLiterals(blankResourceMetadata(code), "js")) runs.push({ start: lit.from, text: lit.contents, tag: null, kind: "resource" });
+    return runs;
+  }
+  let markup = code;
+  if (stack === "web") {
+    markup = markup.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (m, open, _n, body, close) => open + body.replace(/[^\n]/g, " ") + close);
+    markup = markup.replace(/^---\n[\s\S]*?\n---(?=\n)/, (m) => m.replace(/[^\n]/g, " "));
+  }
+  for (const m of matches(/(?<![=-])>([^<>{}]+)(?=[<{])|\}([^<>{}]+)(?=<)/, markup)) {
+    const text = m[1] ?? m[2];
+    if (!/\p{L}/u.test(text)) continue;
+    let tag = null;
+    if (m[1] !== undefined) {
+      const open = markup.lastIndexOf("<", m.index);
+      const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
+      tag = name ? (name[1] ? `/${name[2]}` : name[2]) : null;
+    }
+    runs.push({ start: m.index + 1, text, tag, kind: "markup" });
+  }
+  if (stack === "xml") return runs;
+  for (const re of [UI_TEXT_ATTRIBUTE, UI_TEXT_KEY, UI_TEXT_CALL]) {
+    for (const m of matches(re, code)) {
+      const text = re === UI_TEXT_ATTRIBUTE ? m[1] ?? m[2] ?? m[4] : m[2];
+      if (text === undefined || !/\p{L}/u.test(text)) continue;
+      runs.push({ start: m.index + m[0].indexOf(text), text, tag: null, kind: re === UI_TEXT_KEY ? "key" : "literal" });
+    }
+  }
+  return runs.sort((a, b) => a.start - b.start);
+}
+
+// insideCodeSample for many positions in one file: the <code> and <pre> tags are listed once and
+// each position finds the last tag before it by binary search.
+let codeSampleCache = { code: null, events: null };
+function insideCodeSampleFast(code, index) {
+  if (codeSampleCache.code !== code) {
+    const events = { code: [], pre: [] };
+    for (const m of code.matchAll(/<(\/?)(code|pre)(?=[\s>])/gi)) events[m[2].toLowerCase()].push([m.index, !m[1]]);
+    codeSampleCache = { code, events };
+  }
+  return Object.values(codeSampleCache.events).some((list) => {
+    let lo = 0;
+    let hi = list.length - 1;
+    let last = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid][0] < index) {
+        last = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return last !== -1 && list[last][1];
+  });
+}
+
+// A run that is a real UI string: not inside a log call, an error constructor or a code sample.
+function shownRun(code, stack, index) {
+  return !insideCodeSampleFast(code, index) && !insideLogCall(code, index, stack);
+}
+
+// Signs that numbered items are a real sequence: steps, an ordered list, a stepper, chapters.
+const SEQUENCE_SIGN = /\bsteps?\b|\bstages?\b|\bphases?\b|how it works|getting started|\binstall|\bset ?up\b|onboarding|\bprocess\b|\bworkflow|\btimeline|\broadmap|<ol\b|<Stepper|<Steps?\b|\bchapters?\b|\blessons?\b|\bepisodes?\b|\btrack ?list|\bagenda|\bschedule|\brank|\bleaderboard|\bmodules?\b/i;
+
+// True when the element whose opening tag starts at `open` renders under a condition: a JSX
+// `&&` or ternary just before it or around its parent, its own v-if / *ngIf / x-show, or an
+// {#if}, {% if %}, {{#if}}, @if or <% if %> block still open before it.
+function renderedConditionally(code, open, ownTag) {
+  if (/\s(?:v-if|v-else-if|v-else|v-show|\*ngIf|x-if|x-show|:hidden|\[hidden\]|hidden)(?=[\s=/>])/.test(ownTag)) return true;
+  const before = code.slice(Math.max(0, open - 300), open);
+  if (/(?:&&|\|\||\?|:)\s*\(?\s*$/.test(before)) return true;
+  if (/(?:&&|\?)\s*\(?\s*</.test(before)) return true;
+  const window = code.slice(Math.max(0, open - 1500), open);
+  const openers = [...window.matchAll(/\{#if\b|\{\{#(?:if|unless)\b|\{%-?\s*(?:if|unless)\b|@if\b|<%-?\s*(?:if|unless)\b|\bv-if\b|\*ngIf\b/g)];
+  if (!openers.length) return false;
+  const lastOpen = openers[openers.length - 1].index;
+  const closers = [...window.matchAll(/\{\/if\}|\{\{\/(?:if|unless)\}\}|\{%-?\s*end(?:if|unless)\b|@endif\b|<%-?\s*end\b/g)];
+  const lastClose = closers.length ? closers[closers.length - 1].index : -1;
+  return lastOpen > lastClose;
 }
 
 const rules = [
@@ -6774,7 +6971,7 @@ const rules = [
       // out of it.
       // Include "Something has gone wrong" and "Something's gone wrong" (#822), and one adverb
       // before "wrong": "went terribly wrong", "has gone very wrong" (#1188).
-      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\bune erreur est survenue\b|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There was a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
+      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There (?:was a problem|was an error|has been an error)\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         // "oops" glued to a path, file name, class name or selector is not shown text:
@@ -6811,7 +7008,7 @@ const rules = [
       // blazing(ly) fast and lightning-fast too (#848).
       // unlock (the full) potential and unlock the (full) power of, in every form, also when
       // JSX wraps the phrase across source lines (#1106).
-      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamlin(?:e|es|ed|ing) your\b|\bcutting[- ]edge\b|\bharness(?:es|ed|ing)? the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost(?:s|ed|ing)? your productivity\b|\btransform(?:s|ed|ing)? the way you\b|\bblazing(?:ly)?[- ]fast\b|\blightning[- ]fast\b/i;
+      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamlin(?:e|es|ed|ing) your\b|\bcutting[- ]edge\b|\bharness(?:es|ed|ing)? the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost(?:s|ed|ing)? your productivity\b|\btransform(?:s|ed|ing)? the way you\b|\bblazing(?:ly)?[- ]fast\b|\blightning[- ]fast\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
@@ -6848,6 +7045,11 @@ const rules = [
             (/\.$/.test(before) && (/^\s*(?:$|[{"'`)\]])/.test(after) || (/^[a-z]/.test(m[0]) && /^\s*[,:;]/.test(after)))) ||
             /^(?:[/\-_A-Za-z0-9]|\.[a-z_$0-9])/.test(after))
         ) continue;
+        // A phrase inside a class value is an identifier, not copy (#1270 review), and it can
+        // carry a space, which the check above does not cover.
+        // Only a JSX/HTML attribute counts: `const className = "revolutionary platform"` is a
+        // variable, and the phrase it holds is still copy (#1270 review).
+        if (/<[^<>]*\sclass(?:Name)?\s*=\s*(?:"[^"]*|'[^']*|\{`[^`]*)$/.test(before)) continue;
         hits.push(m.index);
       }
       return hits;
@@ -6888,7 +7090,7 @@ const rules = [
       // A name wrapped in one inline element ("Welcome back, <strong>{name}</strong>",
       // "<b>{{ name }}</b>", #828) is allowed right after the comma.
       const hits = [];
-      const prefixPattern = /\b(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,\s*$/iu;
+      const prefixPattern = /\b(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*$/iu;
       const wrappedEndBoundary = /^(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$)/iu;
       let greetingCode;
       // Canonicalize supported opening tags after a greeting comma using the quote- and
@@ -6907,7 +7109,7 @@ const rules = [
         }
       }
       const matchCode = greetingCode ? greetingCode.join("") : code;
-      const welcomeMatches = [...matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?)|(?:welcome back|welcome|hello|hi|hey|good (?:morning|afternoon|evening)|good \$\{\w+\}|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)];
+      const welcomeMatches = [...matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?)|(?:welcome back|welcome|hello|hi|hey|good (?:morning|afternoon|evening)|good \$\{\w+\}|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)];
       // A comma-ending string literal concatenated with a variable/member name is
       // equivalent to an interpolated greeting; string literals after `+` are not names.
       const concatenatedNamePattern = /(["'])((?:welcome back|welcome|good (?:morning|afternoon|evening)|hello|hi|hey|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,)\s*\1[ \t]*\+[ \t]*([A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*)(?=[ \t]*(?:\+[ \t]*["'][!?.,;:]+["']|[;),}\]]|[!?.]|\r?\n|$))/giu;
@@ -7462,6 +7664,16 @@ const rules = [
       }
       // The arrow alone in its own span after the label, like Tailwind UI's (issue #1027).
       hits.push(...trailingArrowSpans(code, stack, file, arrow));
+      // The same arrow drawn by an icon component after the label text: Read the docs <ArrowRight />.
+      // An icon-only button, a direction word (Next, Continue) and an outward arrow (ArrowUpRight)
+      // for an external link stay quiet.
+      const arrowIcon = "(?:[A-Z][a-z]{0,3}(?:Outline|Mini|Solid)?)?(?:ArrowRight|ArrowForward|ArrowNarrowRight|ArrowLongRight|ArrowSmallRight|ArrowSmRight|ChevronRight|MoveRight|CaretRight)(?:Icon|Outline|Outlined|Rounded|Sharp|Line|Fill|Bold|Alt|Mini|Solid)?";
+      const iconAfterLabel = new RegExp(`>([^<>{}]*?)(?:</span\\s*>)?\\s*<(?:\\w+\\.)?${arrowIcon}(?=[\\s/>])[^<>]*/>\\s*</(?:${ARROW_LABEL_TAGS.join("|")})\\s*>`, "u");
+      for (const m of new RegExp(arrowIcon).test(code) ? matches(iconAfterLabel, code) : []) {
+        const label = m[1].trim();
+        if (!/\p{L}/u.test(label) || /^(?:next|continue|forward|go|older|newer|more|see all|view all)$/i.test(label)) continue;
+        hits.push(m.index + 1 + m[1].search(/\p{L}/u));
+      }
       for (const m of matches(new RegExp(`["'\`]\\p{L}[^"'\`\\n<>]{0,40}\\s(?:\\u2192|\\u00bb)["'\`]`, "u"), code)) hits.push(m.index);
       return hits;
     },
@@ -7698,6 +7910,292 @@ const rules = [
       if (rtlScript.test(code)) {
         const spaced = /(?<![\w:-])tracking-(?:wide|wider|widest|\[(?:0?\.\d*[1-9]|[1-9])[^\]]*\])|(?<![\w-])letter-spacing\s*:\s*(?:0?\.\d*[1-9]|[1-9])/.exec(code);
         if (spaced) hits.push(spaced.index);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "edge-stripe",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web", "css"],
+    message: "A thick colored border on one side of a card or panel: the generated accent stripe.",
+    fix: "Drop the stripe. If the box needs to stand out, say why in its title or an icon with a label, or give the whole box one quiet border.",
+    find({ code, stack, file }) {
+      if (EDGE_QUIET_FILE.test(path.basename(file))) return [];
+      const hits = [];
+      const quietOwner = (index) => {
+        const tag = ownerTag(code, index);
+        if (!tag) return false;
+        const name = /^<([\w.:-]+)/.exec(tag)?.[1] ?? "";
+        return EDGE_QUIET_TAG.test(name) || /\srole\s*=\s*["'{]*\s*["']?(?:alert|status|note|tab|menuitem)\b/.test(tag) || /\saria-current\s*=/.test(tag);
+      };
+      if (stack !== "css") {
+        // Tailwind: the width, the color and the box can sit in different strings of one cn() call.
+        let calls = null;
+        const state = { next: 0 };
+        for (const m of matches(/["'`]([^"'`\n]*\bborder-[lrtbse]-(?:\d{1,2}|\[[^\]]+\])[^"'`\n]*)["'`]/, code)) {
+          calls ??= tailwindCallScopes(code);
+          const call = callHolding(calls, m.index, state);
+          const scope = call ? code.slice(call[0], call[1]) : m[1];
+          const tokens = scope.replace(/["'`,()]/g, " ").split(/\s+/).filter(Boolean);
+          const widths = tokens.map((t) => TW_SIDE_WIDTH.exec(t)).filter((w) => w && (w[2] ? Number(w[2]) >= 3 : cssPixels(w[3] + w[4]) >= 3));
+          if (widths.length !== 1) continue;
+          const sideOf = widths[0][1];
+          const colored = tokens.some((t) => {
+            const c = TW_SIDE_COLOR.exec(t);
+            if (!c || (c[1] && c[1] !== sideOf)) return false;
+            return c[2] === undefined || huedCssColor(c[2].replace(/_/g, " "));
+          });
+          if (!colored) continue;
+          const rounded = tokens.some((t) => /^(?:[\w-]+:)*rounded(?:-(?!none\b)[\w[\].-]+)?$/.test(t));
+          const padded = tokens.some((t) => /^(?:[\w-]+:)*p[xytrblse]?-(?:[2-9]|1\d|\[)/.test(t));
+          const filled = tokens.some((t) => /^(?:[\w-]+:)*(?:bg-(?!transparent\b|none\b)[\w[\]#/.-]+|shadow(?:-(?!none\b)[\w[\]-]+)?)$/.test(t));
+          if (!rounded && !(padded && filled)) continue;
+          // A state class (isActive ? "..." : "", { "...": selected }) marks the current item, not a card.
+          const start = call ? call[0] : m.index;
+          const lead = code.slice(Math.max(0, start - 80), m.index);
+          const tail = code.slice(m.index + m[0].length, m.index + m[0].length + 40);
+          if (/(?:\?|&&|\|\|)\s*$/.test(lead) || /^\s*:/.test(tail) || /(?:active|current|selected|open|checked)\w*\s*[:=]\s*$/i.test(lead)) continue;
+          if (quietOwner(m.index)) continue;
+          hits.push(m.index + 1 + m[1].indexOf(widths[0][0]));
+        }
+        // Inline styles: style="border-left: 4px solid ..." and React's style={{ borderLeft: "4px solid ..." }}.
+        for (const m of matches(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
+          const decls = cssDeclarations(m[1] ?? m[2]);
+          if (thickHuedSides(decls).length === 1 && cssCardBox(decls) && !quietOwner(m.index)) hits.push(m.index + 1);
+        }
+        // A JS style object: style={{ ... }}, or a StyleSheet.create entry with borderLeftWidth and borderLeftColor.
+        const objects = new Set();
+        for (const m of matches(/\bborder(?:Left|Right|Top|Bottom|Start|End)(?:Width)?\s*:/, code)) {
+          const open = code.lastIndexOf("{", m.index);
+          if (open === -1 || objects.has(open)) continue;
+          objects.add(open);
+          const object = code.slice(open, open + 4000);
+          const close = closeIndex(object, 0);
+          if (close === -1 || open + close < m.index) continue;
+          const decls = jsStyleDeclarations(object.slice(1, close - 1));
+          if (thickHuedSides(decls).length !== 1 || !cssCardBox(decls)) continue;
+          if (/(?:active|current|selected|focused|pressed)\w*\s*:\s*$/i.test(code.slice(Math.max(0, open - 40), open))) continue;
+          if (quietOwner(m.index)) continue;
+          hits.push(m.index);
+        }
+      }
+      for (const sheet of stylesheets(code, stack)) {
+        for (const rule of styleRules(sheet.text)) {
+          const selector = [...(rule.parents || []), rule.prelude].join(" ");
+          if (!selector || selector.startsWith("@") || EDGE_QUIET_SELECTOR.test(selector)) continue;
+          const decls = cssDeclarations(sheet.text.slice(rule.start, rule.end));
+          const sides = thickHuedSides(decls);
+          if (sides.length !== 1 || !cssCardBox(decls)) continue;
+          const at = sheet.text.slice(rule.start, rule.end).search(new RegExp(`border-${sides[0]}`));
+          hits.push(sheet.offset + rule.start + Math.max(0, at));
+        }
+      }
+      return hits.sort((a, b) => a - b);
+    },
+  },
+  {
+    id: "narrated-ui",
+    family: "copy",
+    severity: "minor",
+    stacks: null,
+    message: "Copy that narrates the interface (\"Click the button below to...\", \"Use the form above to...\").",
+    fix: "Delete the sentence and let the control's own label say what it does. If the step needs a word, put it in the label: \"Send message\", not \"Use the form below to contact us\".",
+    find({ code, stack }) {
+      const narrated = new RegExp([
+        String.raw`\b(?:click|tap|press|hit|use|select|choose|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:buttons?|links?|icons?|form|fields?|toggle|switch|menu|tabs?|options?|dropdown|slider|checkbox(?:es)?)\s+(?:below|above|here)\b`,
+        String.raw`\b(?:click|tap|press)\s+(?:below|above)\s+to\b`,
+        String.raw`\b(?:below|above),?\s+you(?:['’]ll|\s+will|\s+can)?\s+(?:find|see)\b`,
+        String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,
+        String.raw`\bhover\s+(?:over\s+)?(?:a|an|any|each|the)\s+[\w-]+\s+(?:to\s+(?:see|view|reveal|show)|for\s+(?:more\s+)?(?:details|info))\b`,
+        String.raw`\bscroll\s+down\s+to\s+(?:see|learn|find|explore|discover|read)\b`,
+      ].join("|"), "i");
+      const hits = [];
+      for (const run of uiTextRuns(code, stack)) {
+        const m = narrated.exec(run.text);
+        if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "reassurance-note",
+    family: "copy",
+    severity: "minor",
+    stacks: null,
+    message: "Boilerplate reassurance on its own line (\"No credit card required\", \"Cancel anytime\", \"No spam\").",
+    fix: "Delete it. If it is a real policy the user weighs, state it once where they decide, with the terms: \"Cancel from Settings, billing stops at the end of the month\".",
+    find({ code, stack }) {
+      const reassurance = /\bno (?:credit )?card(?: (?:required|needed|necessary|details))?\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b/gi;
+      const hits = [];
+      for (const run of uiTextRuns(code, stack)) {
+        const text = run.text.trim();
+        if (!text || text.length > 100) continue;
+        const found = [...text.matchAll(reassurance)];
+        if (!found.length) continue;
+        const rest = text.replace(reassurance, " ").replace(/\band\b/gi, " ");
+        if (/[\p{L}\p{N}]/u.test(rest)) continue;
+        const at = run.start + run.text.indexOf(found[0][0]);
+        if (shownRun(code, stack, at)) hits.push(at);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "staccato-slogan",
+    family: "copy",
+    severity: "minor",
+    stacks: null,
+    message: "A slogan of one-word sentences (\"Plan. Track. Ship.\"): the generated tagline.",
+    fix: "Say what the product does for the user in one plain sentence, or let the product name and a screenshot carry it.",
+    find({ code, stack }) {
+      const slogan = /^(?:\p{Lu}[\p{Ll}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Ll}'’-]+[.!]$/u;
+      const hits = [];
+      for (const run of uiTextRuns(code, stack)) {
+        const text = run.text.trim();
+        if (!slogan.test(text)) continue;
+        const at = run.start + run.text.indexOf(text);
+        if (shownRun(code, stack, at)) hits.push(at);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "static-badge",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "A \"New\", \"Beta\" or \"Hot\" badge written into the markup, shown whatever the state.",
+    fix: "Render the badge from data (a release date, a feature flag) so it goes away on its own, or delete it.",
+    find({ code }) {
+      const hits = [];
+      const badgeName = /^(?:[\w.]*(?:Badge|Chip|Pill)|Tag|[\w.]*\.Tag|ion-badge|ion-chip|v-chip|v-badge|el-tag|el-badge|mat-chip|sl-badge|sl-tag|n-tag|a-tag|b-badge|q-badge|q-chip)$/;
+      const pillClass = /\b(?:badge|pill|chip|tag)\b|(?=.*\brounded(?:-full|-md|-sm)?\b)(?=.*\b(?:text-xs|text-\[1[01]px\]|text-\[0\.\d+rem\])\b)(?=.*\bp[xy]?-)/;
+      for (const m of matches(/>\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*<\/([A-Za-z][\w.:-]*)\s*>/, code)) {
+        const name = m[1];
+        const open = code.lastIndexOf(`<${name}`, m.index);
+        if (open === -1) continue;
+        const end = walkTag(code, open + name.length + 1);
+        if (end !== m.index) continue;
+        const ownTag = code.slice(open, end + 1);
+        const classes = /\s(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(ownTag);
+        const classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+        const isBadge = badgeName.test(name) || (/^(?:span|div|small|sup|p|mark)$/.test(name) && pillClass.test(classText));
+        if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
+        hits.push(open);
+      }
+      return hits;
+    },
+  },
+  {
+    id: "decorative-numbering",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "\"01\", \"02\" labels on items that are not a sequence: numbering as decoration.",
+    fix: "Drop the numbers. Number items only when the order matters to the user, as steps they follow, and then use an ordered list.",
+    find({ code, file }) {
+      if (SEQUENCE_SIGN.test(path.basename(file).replace(/([a-z])([A-Z])/g, "$1 $2"))) return [];
+      const hits = [];
+      const headingAfter = (at) => /<(?:h[2-6]|CardTitle|Heading|Title|dt)\b/.test(code.slice(at, at + 300));
+      const sequenceAround = (at) => SEQUENCE_SIGN.test(code.slice(Math.max(0, at - 1200), at + 1200));
+      // Literal labels: >01<, >01 //<, >// 02<, >03.<. Two different ones in the file make a set.
+      const literal = [...matches(/>\s*(?:\/\/\s*|#\s*|\[\s*)?(0[1-9])(?:\s*(?:\/\/|\/|\.|—|–|-|\]|:))?\s*<\/([A-Za-z][\w.-]*)\s*>/, code)]
+        .filter((m) => !/^(?:option|td|time|li|button|a)$/i.test(m[2]));
+      if (new Set(literal.map((m) => m[1])).size >= 2) {
+        for (const m of literal) if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index + 1);
+      }
+      // Computed labels inside a map: String(i + 1).padStart(2, "0"), `0${i + 1}`.
+      const computed = /\bString\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\1\s*\)|\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.toString\(\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\2\s*\)|`0\$\{\s*[\w$]+\s*\+\s*1\s*\}`/;
+      for (const m of matches(computed, code)) {
+        const map = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(/([\w$]+)\s*\??\.\s*map\s*\(/g)].pop();
+        if (!map || SEQUENCE_SIGN.test(map[1]) || /question|round|level|place|position/i.test(map[1])) continue;
+        if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index);
+      }
+      return hits.sort((a, b) => a - b);
+    },
+  },
+  {
+    id: "heavy-weight",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: null,
+    message: "Black (900) font weight in an app screen (first one in this file).",
+    fix: "Use the type scale's bold or semibold. Keep 900 for a brand wordmark, and record it under Brand in .unslop-anything/chart.md.",
+    find({ code, stack, file }) {
+      const stem = path.basename(file).replace(/\.[^.]+$/, "");
+      if (/logo|brand|wordmark/i.test(stem)) return [];
+      const patterns = {
+        js: /(?<![\w-])(?:[\w-]+:)*font-black(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])/,
+        web: /(?<![\w-])(?:[\w-]+:)*font-black(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b)/,
+        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
+        swift: /\.fontWeight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\bFont\.Weight\.black\b/,
+        kotlin: /\bFontWeight\.Black\b/,
+        dart: /\bFontWeight\.w900\b/,
+        xml: /\bandroid:textFontWeight\s*=\s*["']900["']/,
+      };
+      const re = patterns[stack];
+      if (!re) return [];
+      const m = re.exec(code);
+      return m ? [m.index] : [];
+    },
+  },
+  {
+    id: "off-grid-spacing",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web", "css"],
+    message: "Arbitrary spacing off any grid, like mt-[13px] (first one in this file).",
+    fix: "Use a step from the spacing scale (mt-3, gap-2). If the design needs a new step, add it to the theme once instead of hard-coding it here.",
+    find({ code }) {
+      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[(\d+)px\](?![\w-])/g;
+      for (const m of matches(re, code)) {
+        const n = Number(m[1]);
+        if (n >= 5 && n % 2 === 1) return [m.index];
+      }
+      return [];
+    },
+  },
+  {
+    id: "count-up",
+    family: "motion",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "A number that counts up from zero when the page loads.",
+    fix: "Show the final number at once. Animate a number only when it changes while the user watches, from the old value to the new one.",
+    find({ code }) {
+      const hits = [];
+      const tag = /<((?:[\w.]*CountUp[\w]*)|NumberTicker|AnimatedCounter|vue3-autocounter|Vue3Autocounter|count-up|countup)(?=[\s/>])/g;
+      for (const m of matches(tag, code)) {
+        const end = walkTag(code, m.index + m[0].length);
+        const own = end === -1 ? "" : code.slice(m.index, end + 1);
+        // Moving from the last value to the next is a change the user watches, not a load effect.
+        if (/\s(?:preserveValue|preserve-value)(?=[\s=/>])/.test(own) || /\sstart\s*=\s*\{(?!\s*0\s*\})/.test(own)) continue;
+        hits.push(m.index);
+      }
+      for (const m of matches(/\buseCountUp\s*\(|\bnew\s+(?:CountUp|Odometer)\s*\(|\banimate\(\s*0\s*,\s*[^,()]+,\s*\{[^{}]*\bonUpdate\b|\buseTransform\(\s*[\w$]+\s*,\s*(?:\(?\s*([\w$]+)\s*\)?\s*=>\s*Math\.(?:round|floor)\(\s*\1\s*\)|Math\.(?:round|floor)\s*\))/, code)) hits.push(m.index);
+      return hits.sort((a, b) => a - b);
+    },
+  },
+  {
+    id: "em-dash",
+    family: "copy",
+    severity: "minor",
+    stacks: null,
+    message: "An em dash in short interface copy, a common mark of generated text.",
+    fix: "Use a period, a comma, a colon or parentheses. Keep a lone dash that stands for an empty value.",
+    find({ code, stack }) {
+      const hits = [];
+      const dash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?(?=\p{L}|\p{N})/u;
+      for (const run of uiTextRuns(code, stack)) {
+        // An object key (description: "...") is as often page metadata or a server message as copy.
+        if (run.kind === "key") continue;
+        if (run.tag && /^(?:title|code|pre|kbd|samp|blockquote|q|cite|script|style)$/i.test(run.tag)) continue;
+        const text = run.text.trim();
+        if (text.length > 160 || /[;=]/.test(text.replace(/&#?\w+;/g, ""))) continue;
+        const m = dash.exec(run.text);
+        if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + 1);
       }
       return hits;
     },
