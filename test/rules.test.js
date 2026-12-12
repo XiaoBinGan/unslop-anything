@@ -280,6 +280,8 @@ const hostile = [
   ["status-dot", "js", '"' + repeat("badge-xs ", 72000)],
   ["status-dot", "js", '<span className="' + repeat("badge-xs ", 288000) + '"></span>'],
   ["status-dot", "js", repeat('"badge-xs badge-success" ', 200000)],
+  ["static-badge", "js", "<" + repeat("Chip.", 300000)],
+  ["static-badge", "js", "<Chip" + repeat(" a", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -640,6 +642,9 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     // A prop that carries state is not a hard-coded badge.
     ["<Chip label={status} />", "Nav.tsx"],
     ['<Chip label="Stable" />', "Nav.tsx"],
+    ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
+    ['<Chip label="Paid" size="small" />', "Nav.tsx"],
+    ['<input label="New" />', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 
