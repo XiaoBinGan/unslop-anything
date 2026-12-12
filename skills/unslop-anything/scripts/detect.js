@@ -8156,9 +8156,11 @@ const rules = [
     message: "Arbitrary spacing off any grid, like mt-[13px] (first one in this file).",
     fix: "Use a step from the spacing scale (mt-3, gap-2). If the design needs a new step, add it to the theme once instead of hard-coding it here.",
     find({ code }) {
-      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[(\d+)px\](?![\w-])/g;
+      // The minus can sit before the utility (-mt-[13px]) or inside the brackets (mt-[-13px]), and
+      // both are the same off-grid margin (issue #1321).
+      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[(-?\d+)px\](?![\w-])/g;
       for (const m of matches(re, code)) {
-        const n = Number(m[1]);
+        const n = Math.abs(Number(m[1]));
         if (n >= 5 && n % 2 === 1) return [m.index];
       }
       return [];
