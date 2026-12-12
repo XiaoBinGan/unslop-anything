@@ -7656,7 +7656,7 @@ const rules = [
       const spanOpen = `<span\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`;
       const sep = `(?:\\s${dot}\\s|\\s{0,20}${spanOpen}\\s*${dot}\\s*</span>\\s{0,20})`;
       for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)${sep}${piece}${sep}(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
-      const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
+      const arrow = "(?:\\u2192|->|-&gt;|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;|\\u203a|&rsaquo;|\\u279c)";
       // A non-breaking space written as a reference (&nbsp; &#160; &#xa0;) glues the arrow
       // too (issue #1153). The letters of such a reference are not a label: when the match
       // starts inside a reference, the label must still render something besides spaces.
@@ -8093,6 +8093,13 @@ const rules = [
         const isBadge = badgeName.test(name) || (/^(?:span|div|small|sup|p|mark)$/.test(name) && pillClass.test(classText));
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
         hits.push(open);
+      }
+      // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
+      // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
+      // both (issue #1322).
+      for (const m of matches(/<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'`])\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*(?:"|'|["'`]\s*\})/, code)) {
+        if (!badgeName.test(m[1]) || renderedConditionally(code, m.index, m[0])) continue;
+        hits.push(m.index);
       }
       return hits;
     },
