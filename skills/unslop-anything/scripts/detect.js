@@ -8224,7 +8224,16 @@ const rules = [
         if (/\s(?:preserveValue|preserve-value)(?=[\s=/>])/.test(own) || /\sstart\s*=\s*\{(?!\s*0\s*\})/.test(own)) continue;
         hits.push(m.index);
       }
-      for (const m of matches(/\buseCountUp\s*\(|\bnew\s+(?:CountUp|Odometer)\s*\(|\banimate\(\s*0\s*,\s*[^,()]+,\s*\{[^{}]*\bonUpdate\b|\buseTransform\(\s*[\w$]+\s*,\s*(?:\(?\s*([\w$]+)\s*\)?\s*=>\s*Math\.(?:round|floor)\(\s*\1\s*\)|Math\.(?:round|floor)\s*\))/, code)) hits.push(m.index);
+      for (const m of matches(/\buseCountUp\s*\(|\bnew\s+(?:CountUp|Odometer)\s*\(|\banimate\(\s*0\s*,\s*[^,()]+,\s*\{[^{}]*\bonUpdate\b|\buseTransform\(\s*[\w$]+\s*,\s*(?:\(?\s*([\w$]+)\s*\)?\s*=>\s*Math\.(?:round|floor)\(\s*\1\s*\)|Math\.(?:round|floor)\s*\))/, code)) {
+        if (/^(?:useCountUp|new\s+CountUp)\b/.test(m[0])) {
+          const open = m.index + m[0].length - 1;
+          const call = code.slice(open, open + 1000);
+          const args = call.slice(1, closeOf(call, 0));
+          if (/^useCountUp\b/.test(m[0]) && (/\bpreserveValue\s*:\s*true\b/.test(args) || /\bstart\s*:\s*(?!\s*0(?:\.0+)?(?:\s*(?:[,}\n]|$)|(?=\s*\/[/*])))/.test(args))) continue;
+          if (/^new\s+CountUp\b/.test(m[0]) && /\bstartVal\s*:\s*(?!\s*0(?:\.0+)?(?:\s*(?:[,}\n]|$)|(?=\s*\/[/*])))/.test(args)) continue;
+        }
+        hits.push(m.index);
+      }
       return hits.sort((a, b) => a - b);
     },
   },
