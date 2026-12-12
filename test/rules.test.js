@@ -730,6 +730,12 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
   assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
+  // Vue, Svelte and Angular loop in the template rather than in a .map() call (issue #1353).
+  assert.ok(flags("decorative-numbering", '<div v-for="(item, i) in items"><span>{{ String(i + 1).padStart(2, "0") }}</span><h3>Fast</h3></div>', "Features.vue"));
+  assert.ok(flags("decorative-numbering", "{#each items as item, i}\n<span>{String(i + 1).padStart(2, \"0\")}</span>\n<h3>Fast</h3>\n{/each}", "Features.svelte"));
+  assert.ok(flags("decorative-numbering", '<div *ngFor="let item of items; let i = index"><span>{{ String(i + 1).padStart(2, "0") }}</span><h3>Fast</h3></div>', "Features.html"));
+  // The same expression outside a loop is not a decorative sequence.
+  assert.ok(!flags("decorative-numbering", '<span>{{ String(i + 1).padStart(2, "0") }}</span><h3>Fast</h3>', "Features.html"));
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{`${i + 1}`.padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   for (const [src, file] of [
     ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],

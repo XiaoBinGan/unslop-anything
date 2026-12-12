@@ -8240,9 +8240,13 @@ const rules = [
       }
       // Computed labels inside a map: String(i + 1).padStart(2, "0"), `0${i + 1}`.
       const computed = /\bString\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\1\s*\)|\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.toString\(\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\2\s*\)|`\$\{\s*[\w$]+\s*\+\s*1\s*\}`\s*\.padStart\(\s*2\s*,\s*(["'`])0\3\s*\)|`0\$\{\s*[\w$]+\s*\+\s*1\s*\}`|>\s*0\{\s*[\w$]+\s*\+\s*1\s*\}/;
+      // Vue, Svelte and Angular loop in the template rather than in a .map() call (issue #1353).
+      const templateLoop = /\bv-for\s*=|\{#each\s|\*ngFor\s*=/;
       for (const m of matches(computed, code)) {
         const map = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(/([\w$]+)\s*\??\.\s*map\s*\(/g)].pop();
-        if (!map || SEQUENCE_SIGN.test(map[1]) || /question|round|level|place|position/i.test(map[1])) continue;
+        if (!map) {
+          if (!templateLoop.test(code)) continue;
+        } else if (SEQUENCE_SIGN.test(map[1]) || /question|round|level|place|position/i.test(map[1])) continue;
         if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index);
       }
       return hits.sort((a, b) => a - b);
