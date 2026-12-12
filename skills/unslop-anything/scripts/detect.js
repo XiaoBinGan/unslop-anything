@@ -3406,7 +3406,9 @@ function readUiTextRuns(code, stack) {
     for (const m of matches(re, code)) {
       const text = re === UI_TEXT_ATTRIBUTE ? m[1] ?? m[2] ?? m[4] : m[2];
       if (text === undefined || !/\p{L}/u.test(text)) continue;
-      runs.push({ start: m.index + m[0].indexOf(text), text, tag: null, kind: re === UI_TEXT_KEY ? "key" : "literal" });
+      // a plain attribute value shows a backslash as typed, a string literal reads it as an escape
+      const escapes = re !== UI_TEXT_ATTRIBUTE || m[4] !== undefined;
+      runs.push({ start: m.index + m[0].indexOf(text), text, tag: null, kind: re === UI_TEXT_KEY ? "key" : "literal", escapes });
     }
   }
   return runs.sort((a, b) => a.start - b.start);
@@ -8219,8 +8221,10 @@ const rules = [
     find({ code }) {
       const hits = [];
       const badgeName = /^(?:[\w.]*(?:Badge|Chip|Pill)|Tag|[\w.]*\.Tag|ion-badge|ion-chip|v-chip|v-badge|el-tag|el-badge|mat-chip|sl-badge|sl-tag|n-tag|a-tag|b-badge|q-badge|q-chip)$/;
+      // "Most popular" is the pricing card's version of Popular (issue #1351)
+      const word = String.raw`(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|[Mm]ost\s+[Pp]opular|MOST\s+POPULAR|Trending|TRENDING)!?`;
       const pillClass = /\b(?:badge|pill|chip|tag)\b|(?=.*\brounded(?:-full|-md|-sm)?\b)(?=.*\b(?:text-xs|text-\[1[01]px\]|text-\[0\.\d+rem\])\b)(?=.*\bp[xy]?-)/;
-      for (const m of matches(/>\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*<\/([A-Za-z][\w.:-]*)\s*>/, code)) {
+      for (const m of matches(new RegExp(String.raw`>\s*${word}\s*<\/([A-Za-z][\w.:-]*)\s*>`), code)) {
         const name = m[1];
         const open = code.lastIndexOf(`<${name}`, m.index);
         if (open === -1) continue;
@@ -8236,7 +8240,7 @@ const rules = [
       // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
       // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
       // both (issue #1322).
-      for (const m of matches(/<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'`])\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*(?:"|'|["'`]\s*\})/, code)) {
+      for (const m of matches(new RegExp(String.raw`<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'\`])\s*${word}\s*(?:"|'|["'\`]\s*\})`), code)) {
         if (!badgeName.test(m[1]) || renderedConditionally(code, m.index, m[0])) continue;
         hits.push(m.index);
       }
@@ -8360,15 +8364,19 @@ const rules = [
     fix: "Use a period, a comma, a colon or parentheses. Keep a lone dash that stands for an empty value.",
     find({ code, stack }) {
       const hits = [];
-      const dash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?(?=\p{L}|\p{N})/u;
-      const endDash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?$/u;
+      const marks = "—|&mdash;|&#8212;|&#x2014;";
+      const between = (extra) => new RegExp(String.raw`[\p{L}\p{N}%)]\s?(?:${marks}${extra})\s?(?=\p{L}|\p{N})`, "u");
+      const dash = between("");
+      // the escaped dash of a Kotlin, Dart, JS or Swift string (issue #1349)
+      const escapedDash = between(String.raw`|\\u(?:2014|\{2014\})`);
+      const endDash = new RegExp(String.raw`[\p{L}\p{N}%)]\s?(?:${marks})\s?$`, "u");
       for (const run of uiTextRuns(code, stack)) {
         // An object key (description: "...") is as often page metadata or a server message as copy.
         if (run.kind === "key") continue;
         if (run.tag && /^(?:title|code|pre|kbd|samp|blockquote|q|cite|script|style)$/i.test(run.tag)) continue;
         const text = run.text.trim();
         if (text.length > 160 || /[;=]/.test(text.replace(/&#?\w+;/g, ""))) continue;
-        let m = dash.exec(run.text);
+        let m = (run.escapes ? escapedDash : dash).exec(run.text);
         if (!m && run.kind === "markup") {
           const after = code.slice(run.start + run.text.length);
           if (/^(?:<(?!\/)|\{)/.test(after)) m = endDash.exec(run.text);
