@@ -8158,8 +8158,8 @@ const rules = [
         js: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
         web: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
         css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
-        swift: /\.fontWeight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\bFont\.Weight\.black\b/,
-        kotlin: /\bFontWeight\.Black\b/,
+        swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
+        kotlin: /\bFontWeight\.(?:Black|W900)\b/,
         dart: /\bFontWeight\.w900\b/,
         xml: /\bandroid:textFontWeight\s*=\s*["']900["']/,
       };

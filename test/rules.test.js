@@ -700,6 +700,19 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
   ]) assert.ok(!flags("heavy-weight", src, file), src);
 });
 
+test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
+  for (const [src, file] of [
+    ['Text("Orders").font(.largeTitle.weight(.black))', "Orders.swift"],
+    ["label.font = .systemFont(ofSize: 34, weight: UIFont.Weight.black)", "Orders.swift"],
+    ['Text("Orders", fontWeight = FontWeight.W900)', "Orders.kt"],
+  ]) assert.ok(flags("heavy-weight", src, file), src);
+  for (const [src, file] of [
+    ['Text("Orders").font(.title.weight(.bold))', "Orders.swift"],
+    ['Text("Orders").font(.title.weight(.heavy))', "Orders.swift"],
+    ['Text("Orders", fontWeight = FontWeight.W800)', "Orders.kt"],
+  ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
 test("heavy-weight flags a 900 weight passed as a component prop or arbitrary class (issue #1311)", () => {
   for (const [src, file] of [
     ['<Heading fontWeight="black">Orders</Heading>', "Orders.tsx"],
