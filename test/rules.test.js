@@ -700,6 +700,23 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
   ]) assert.ok(!flags("heavy-weight", src, file), src);
 });
 
+test("heavy-weight flags a 900 weight passed as a component prop or arbitrary class (issue #1311)", () => {
+  for (const [src, file] of [
+    ['<Heading fontWeight="black">Orders</Heading>', "Orders.tsx"],
+    ['<Text fontWeight="900">Orders</Text>', "Orders.tsx"],
+    ['<Typography variant="h4" fontWeight={900}>Orders</Typography>', "Orders.tsx"],
+    ["<Title order={2} fw={900}>Orders</Title>", "Orders.tsx"],
+    ['<h1 className="font-[900]">Orders</h1>', "Orders.tsx"],
+  ]) assert.ok(flags("heavy-weight", src, file), src);
+  for (const [src, file] of [
+    ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
+    ["<Typography fontWeight={700}>Orders</Typography>", "Orders.tsx"],
+    ["<Title fw={700}>Orders</Title>", "Orders.tsx"],
+    ['<h1 className="font-[700]">Orders</h1>', "Orders.tsx"],
+    ['<Heading fontWeight="black">Acme</Heading>', "Logo.tsx"],
+  ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
 test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[13px]">a</div>\n<div className="gap-[7px]">b</div>\n', "Card.tsx"), [1]);
   assert.ok(flags("off-grid-spacing", '<div class="md:px-[15px]">a</div>', "card.html"));
