@@ -914,6 +914,9 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
     ['<Chip label="Paid" size="small" />', "Nav.tsx"],
     ['<input label="New" />', "Nav.tsx"],
+    ['<span className={cn("flex")}>New</span>', "Nav.tsx"],
+    ['<span className={cn("badge")}>Paid</span>', "Nav.tsx"],
+    ['<span className={cn("flex")} title="badge">New</span>', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 

@@ -9123,7 +9123,10 @@ const rules = [
         // quoted read above finds nothing. Every string in the call counts (issue #1434).
         if (!classText) {
           const call = /\s(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/.exec(ownTag);
-          if (call) classText = readLiterals(ownTag.slice(ownTag.indexOf("{", call.index))).join(" ");
+          if (call) {
+            const from = ownTag.indexOf("{", call.index);
+            classText = readLiterals(ownTag.slice(from, closeOf(ownTag, from))).join(" ");
+          }
         }
         const isBadge = badgeName.test(name) || (/^(?:span|div|small|sup|p|mark)$/.test(name) && pillClass.test(classText));
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
