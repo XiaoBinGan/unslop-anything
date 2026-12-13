@@ -9059,7 +9059,62 @@ const rules = [
         if (end !== m.index) continue;
         const ownTag = code.slice(open, end + 1);
         const classes = /\s(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(ownTag);
-        const classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+        let classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+        // Each literal is read from its opening quote to the matching one, so a string holding the
+        // other kind of quote survives - class="badge before:content-['x']" - and a template
+        // literal may span lines. Escapes are skipped and a template's ${...} is dropped.
+        const readLiterals = (text) => {
+          const out = [];
+          for (let i = 0; i < text.length; i++) {
+            const quote = text[i];
+            if (quote !== '"' && quote !== "'" && quote !== "`") {
+              if (quote === "/" && text[i + 1] === "/") {
+                const nl = text.indexOf("\n", i);
+                i = nl === -1 ? text.length : nl;
+              } else if (quote === "/" && text[i + 1] === "*") {
+                const close = text.indexOf("*/", i + 2);
+                i = close === -1 ? text.length : close + 1;
+              }
+              continue;
+            }
+            let j = i + 1;
+            let value = "";
+            while (j < text.length) {
+              const c = text[j];
+              if (c === "\\") {
+                value += text[j + 1] ?? "";
+                j += 2;
+                continue;
+              }
+              if (c === quote) break;
+              if (quote !== "`" && c === "\n") break;
+              if (quote === "`" && c === "$" && text[j + 1] === "{") {
+                let depth = 1;
+                j += 2;
+                while (j < text.length && depth) {
+                  if (text[j] === "{") depth++;
+                  else if (text[j] === "}") depth--;
+                  j++;
+                }
+                value += " ";
+                continue;
+              }
+              value += c;
+              j++;
+            }
+            if (j < text.length && text[j] === quote) {
+              out.push(value);
+              i = j;
+            }
+          }
+          return out;
+        };
+        // className={cn("badge", …)} puts a call between the brace and the class string, so the
+        // quoted read above finds nothing. Every string in the call counts (issue #1434).
+        if (!classText) {
+          const call = /\s(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/.exec(ownTag);
+          if (call) classText = readLiterals(ownTag.slice(ownTag.indexOf("{", call.index))).join(" ");
+        }
         const isBadge = badgeName.test(name) || (/^(?:span|div|small|sup|p|mark)$/.test(name) && pillClass.test(classText));
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
         hits.push(open);
