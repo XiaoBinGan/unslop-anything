@@ -2052,6 +2052,10 @@ test("transition-all flags transitionProperty: \"all\" in JS style objects, not 
   assert.deepStrictEqual(lines('const s = { transitionProperty: "color, all" };\n').map(([line]) => line), [1]);
   assert.deepStrictEqual(lines('const s = { transitionProperty: "allowed" };\n'), []);
   assert.deepStrictEqual(lines('const s = { transitionProperty: "opacity", pointerEvents: "all" };\n'), []);
+  assert.deepStrictEqual(lines('const s = { "transitionProperty": "all" };\n').map(([line]) => line), [1]);
+  assert.deepStrictEqual(lines('const s = { "transition": "all 0.2s" };\n').map(([line]) => line), [1]);
+  assert.deepStrictEqual(lines('const s = { "transition": "0.2s ease" };\n').map(([line]) => line), [1]);
+  assert.deepStrictEqual(scanSource(".a { -webkit-transition: all 0.3s; }\n", "a.css").filter((f) => f.rule === "transition-all").map((f) => f.line), [1]);
 });
 
 test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and create() with no properties (issue #650)", () => {
@@ -2191,6 +2195,8 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<Stack.Screen options={{ animation: "slide_from_right" }} />\n', "a.tsx"), []);
   assert.deepStrictEqual(scanSource("const options = { animation: false };\n", "a.ts"), []);
   assert.deepStrictEqual(scanSource('const Badge = styled.span`animation: ${bounce} 1s infinite;`;\n', "a.tsx").map((f) => f.rule), ["reduced-motion"]);
+  assert.deepStrictEqual(scanSource('<div style={{ "animation": "fade 0.3s ease" }} />\n', "a.tsx").map((f) => f.rule), ["reduced-motion"]);
+  assert.deepStrictEqual(scanSource(".a { -webkit-animation: spin 1s linear infinite; }\n", "a.css").map((f) => f.rule), ["reduced-motion"]);
   // JS reduced-motion guards (framer-motion, Reanimated, React Native) silence it.
   assert.deepStrictEqual(
     reducedOnly('import { useReducedMotion } from "framer-motion";\nexport function Hero() { const r = useReducedMotion(); return <div className={r ? "" : "animate-bounce"} />; }\n', "Hero.tsx"),
