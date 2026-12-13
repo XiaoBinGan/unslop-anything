@@ -9269,7 +9269,7 @@ const rules = [
         // already reads @apply font-black and @apply font-[900]. The counts are shared with the
         // declarations above, since it is one stylesheet either way.
         for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
-          for (const a of m[0].matchAll(/(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\]\s]+)\]/g)) {
+          for (const a of m[0].matchAll(/(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\][\s]+)\]/g)) {
             if (/^font$/i.test(a[1])) {
               const weight = Number(a[2]);
               if (!(weight >= 1 && weight <= 1000)) continue;
