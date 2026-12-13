@@ -427,6 +427,7 @@ const hostile = [
   ["token-sprawl", "css", repeat("a { font-weight: 750 ! ", 300000)],
   ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
   ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
+  ["tracked-caps-label", "css", "@apply " + repeat("tracking-wide ", 300000), "app.css"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -1086,6 +1087,8 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
     ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
     ["const style = { fontWeight: 950 };", "Orders.tsx"],
+    ['const style = { "fontWeight": 900 };', "Orders.tsx"],
+    ['<Title fw="black">Orders</Title>', "Orders.tsx"],
     [".title { @apply font-[900]; }", "Orders.css"],
     [".title { @apply font-[950]; }", "Orders.css"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
@@ -1282,6 +1285,7 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
     ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
     ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
+    ['<button onClick={() => save()} className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<a href="/signup" class="rounded-lg bg-violet-600 px-5 py-3 text-white">Start</a>\n', "index.html"],
     ['<span className="btn bg-[#4f46e5] text-white">Go</span>\n', "Hero.tsx"],
     ['export const viewport = { themeColor: "#4f46e5" };\n', "layout.tsx"],
