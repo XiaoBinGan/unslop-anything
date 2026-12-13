@@ -9197,6 +9197,29 @@ const rules = [
             if (radii.size === 9) hits.push(sheet.offset + m.index);
           }
         }
+        // A Tailwind sheet writes the same one-off values through @apply, the way heavy-weight
+        // already reads @apply font-black and @apply font-[900]. The counts are shared with the
+        // declarations above, since it is one stylesheet either way.
+        for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
+          for (const a of m[0].matchAll(/(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\]\s]+)\]/g)) {
+            if (/^font$/i.test(a[1])) {
+              const weight = Number(a[2]);
+              if (!(weight >= 1 && weight <= 1000)) continue;
+              weights.add(weight);
+              if (weights.size === 7) hits.push(sheet.offset + m.index);
+              continue;
+            }
+            // Tailwind writes a space inside an arbitrary value as an underscore, so
+            // rounded-[4px_6px] is border-radius: 4px 6px and both radii count, as they do in
+            // the declaration form (review).
+            for (const part of a[2].split(/[_\s/]+/)) {
+              const px = cssPixels(part);
+              if (!(px > 0 && px < 99)) continue;
+              radii.add(Math.round(px * 100) / 100);
+              if (radii.size === 9) hits.push(sheet.offset + m.index);
+            }
+          }
+        }
       }
       return hits.length ? [Math.min(...hits)] : [];
     },
