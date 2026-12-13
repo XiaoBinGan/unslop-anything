@@ -5570,6 +5570,17 @@ test("glow-shadow catches Tailwind colored and arbitrary shadows while ignoring 
   assert.deepStrictEqual(scanSource(neutral, "a.tsx"), []);
 });
 
+test("glow-shadow reads a quoted boxShadow key in a style object", () => {
+  const lines = (src) => scanSource(src, "A.tsx", { kind: "web" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  // The quoted key spells the same declaration, and the sibling rules already read it (#1547).
+  assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div style={{ "textShadow": "0 0 12px #a855f7" }}>x</div>\n'), [1]);
+  // The bare key keeps working, and a neutral shadow stays quiet either way.
+  assert.deepStrictEqual(lines('<div style={{ boxShadow: "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 1px 2px rgba(0,0,0,0.1)" }}>x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div style={{ "boxShadow": "none" }}>x</div>\n'), []);
+});
+
 test("glow-shadow catches Tailwind sky shadows (issue #269)", () => {
   // Issue #269 repro:
   const repro = '<div className="rounded-xl shadow-lg shadow-sky-500/50">Pro</div>;\n';
