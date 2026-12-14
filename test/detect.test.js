@@ -9403,6 +9403,9 @@ test("icon-tile reads a tile split across a cn() call, a template or an @apply (
   // A call without a tint or without centering is not the tile.
   assert.deepStrictEqual(lines('<div className={cn("flex h-12 w-12 items-center justify-center rounded-lg")}>x</div>\n'), []);
   assert.deepStrictEqual(lines('<div className={cn("flex h-12 w-12 rounded-lg bg-indigo-100")}>x</div>\n'), []);
+  // min-w-12 is not a fixed square, so the numeric form needs the prefix boundary (review).
+  assert.deepStrictEqual(lines(".tile { @apply flex min-w-12 items-center justify-center rounded-lg bg-indigo-100; }\n", "a.css"), []);
+  assert.deepStrictEqual(lines('<div className={cn("flex min-h-12 items-center justify-center rounded-lg bg-indigo-100")}>x</div>\n'), []);
 });
 
 test("icon-tile reads Mantine's ThemeIcon", () => {
