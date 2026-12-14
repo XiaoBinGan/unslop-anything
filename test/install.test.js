@@ -160,6 +160,33 @@ test("--agent with a repeated or missing flag value is rejected before anything 
   }
 });
 
+test("--agent=value and --dir=value install the same as the space form", () => {
+  const home = tmp("unslop-home-");
+  const cwd = tmp("unslop-cwd-");
+  try {
+    const agent = install(["--agent=claude"], { home, cwd });
+    assert.strictEqual(agent.status, 0, agent.stderr);
+    assert.ok(fs.existsSync(path.join(home, ".claude", "skills", "unslop-anything", "SKILL.md")));
+
+    const dir = install(["--dir=skills"], { home, cwd });
+    assert.strictEqual(dir.status, 0, dir.stderr);
+    assert.ok(fs.existsSync(path.join(cwd, "skills", "unslop-anything", "SKILL.md")));
+
+    const empty = install(["--agent="], { home, cwd });
+    assert.strictEqual(empty.status, 1);
+    assert.match(empty.stderr, /^Missing value for --agent\. Choose from /);
+    const emptyDir = install(["--dir="], { home, cwd });
+    assert.strictEqual(emptyDir.status, 1);
+    assert.match(emptyDir.stderr, /^Missing value for --dir\. Pass the skills folder to install into\./);
+
+    const twice = install(["--agent=codex", "--agent", "claude"], { home, cwd });
+    assert.strictEqual(twice.status, 1);
+    assert.match(twice.stderr, /--agent was given more than once/);
+  } finally {
+    rmAll(home, cwd);
+  }
+});
+
 test("--agent followed by another flag prints usage, not Unknown command", () => {
   const home = tmp("unslop-home-");
   try {

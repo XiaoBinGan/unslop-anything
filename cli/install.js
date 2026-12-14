@@ -3,7 +3,11 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const args = process.argv.slice(2);
+// `--agent=claude` is the same as `--agent claude`, as it is for `detect`.
+const args = process.argv.slice(2).flatMap((arg) => {
+  const m = /^(--agent|--dir)=([\s\S]*)$/.exec(arg);
+  return m ? [m[1], m[2]] : [arg];
+});
 const root = path.join(__dirname, "..");
 const skill = path.join(root, "skills", "unslop-anything");
 
