@@ -2114,6 +2114,9 @@ function loadingCssMotion(code, stack) {
       }
       for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
       for (const name of cssAnimationNames(body)) keyframes.add(name);
+      // A loading rule that names its animation through a Tailwind v4 theme variable still names
+      // the keyframe (issue #1566).
+      for (const v of matches(/\banimation\s*:\s*var\(\s*--animate-([\w-]+)\s*\)/g, body)) keyframes.add(v[1]);
     }
   }
   return { keyframes, animations };
@@ -6746,7 +6749,9 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
+      // Tailwind v4 keeps the whole animation in a theme variable: animation: var(--animate-bounce)
+      // has no duration of its own, and the theme entry supplies one (issue #1566).
+      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+|(?<![\w$])(["']?)animation\2\s*:\s*var\(\s*--animate-(?!(?:spin|none)(?![\w-]))[\w-]+\s*\)/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
@@ -6755,6 +6760,10 @@ const rules = [
           if (!longhandAnimationPlays(code, m.index)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
+        } else {
+          // A variable that names the same loading keyframe is the loader too.
+          const themed = /["']?animation["']?\s*:\s*var\(\s*--animate-([\w-]+)\s*\)/.exec(m[0]);
+          if (themed && loading.keyframes.has(themed[1])) continue;
         }
         hits.push(m.index);
         break;

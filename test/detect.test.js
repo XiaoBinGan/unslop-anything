@@ -2225,6 +2225,22 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   );
 });
 
+test("reduced-motion reads Tailwind v4's animation variable (issue #1566)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // The shorthand has no duration of its own; the theme entry supplies one.
+  // The keyframe block is what reports first in these two files.
+  assert.deepStrictEqual(lines("@keyframes bounce { 50% { transform: translateY(-4px) } }\n.badge { animation: var(--animate-bounce); }\n"), [1]);
+  assert.deepStrictEqual(lines("@keyframes ping { 75%, 100% { opacity: 0 } }\n.dot { animation: var(--animate-ping); }\n"), [1]);
+  // Without the keyframe block the declaration itself reports.
+  assert.deepStrictEqual(lines(".badge { animation: var(--animate-bounce); }\n"), [1]);
+  // spin and none are excluded by name, whatever the selector.
+  assert.deepStrictEqual(lines(".badge { animation: var(--animate-spin); }\n"), []);
+  assert.deepStrictEqual(lines(".badge { animation: var(--animate-none); }\n"), []);
+  // A loading rule that names the same variable is the loader, and a fallback covers the file.
+  assert.deepStrictEqual(lines("@keyframes spin { to { transform: rotate(360deg) } }\n.spinner { animation: var(--animate-spin); }\n"), []);
+  assert.deepStrictEqual(lines("@media (prefers-reduced-motion: reduce) { .badge { animation: none } }\n.badge { animation: var(--animate-bounce); }\n"), []);
+});
+
 test("reduced-motion reads a Tailwind @apply animation in a stylesheet", () => {
   const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   assert.deepStrictEqual(rulesFor(".badge {\n  @apply animate-bounce;\n}\n"), [2]);
