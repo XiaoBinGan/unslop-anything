@@ -5856,6 +5856,11 @@ const rules = [
         exprEnd = end === -1 ? code.length : end;
         if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
       }
+      // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a
+      // group-hover class, and it is the same thing nobody can reach on a phone (issue #1663).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, code)) {
+        if (reveals(m[0].replace(/@apply/i, " "))) found.push(m.index);
+      }
       return found;
     },
   },
@@ -6692,6 +6697,25 @@ const rules = [
       // nested transition or text inside another attribute.
       // Motion for Vue (motion-v, #1145): a bound :whileHover / :while-hover object on a
       // <motion.*> or <m.*> component, read the same way.
+      // A Tailwind v3 sheet writes the hover state as its own rule:
+      // .card:hover { @apply scale-105; } is the same grow as transform: scale(1.05) there
+      // (issue #1662). The utility is read from the directive, and the :hover selector comes
+      // from the rule that owns it.
+      const grow = /^(?:scale-1(?:0[2-9]|[1-9]\d)|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])$/;
+      const lift = /^(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\])$/;
+      if (stack !== "js" && stack !== "web" && stack !== "css") return hits;
+      const sheets = stylesheets(code, stack);
+      for (const sheet of sheets) {
+        for (const rule of styleRules(sheet.text)) {
+          const selector = [...(rule.parents || []), rule.prelude].join(" ");
+          if (!/:hover\b/.test(selector)) continue;
+          const body = sheet.text.slice(rule.start, rule.end);
+          for (const a of matches(/@apply\b[^;{}]*/g, body)) {
+            const hit = a[0].split(/\s+/).slice(1).some((c) => grow.test(c) || lift.test(c));
+            if (hit) hits.push(sheet.offset + rule.at + a.index);
+          }
+        }
+      }
       if (stack !== "web" || !(code.includes("v-motion") || /<m(?:otion)?\.[\w-]/.test(code))) return hits;
       const budget = { spent: 0 };
       let previousEnd = -1;
@@ -9415,6 +9439,26 @@ const rules = [
             radii.add(Math.round(px * 100) / 100);
             if (radii.size === 9) hits.push(sheet.offset + m.index);
           }
+        }
+        // The font shorthand sets the weight too: font: 600 14px/1 system-ui is weight 600,
+        // and heavy-weight already reads the shorthand (issue #1664). The leading token before
+        // the size is the weight; style words and family names are not.
+        for (const m of matches(/(?<![\w-])font\s*:\s*([^;{}]*)/i, sheet.text)) {
+          while (face < faces.length && faces[face][1] <= m.index) face++;
+          if (face < faces.length && faces[face][0] <= m.index) continue;
+          const value = m[1].replace(/\s*!\s*important\s*$/i, "").trim();
+          // Only the tokens before the font size name a weight: after 14px the line-height and the
+          // family are not one (review). normal may be the style or the variant, so an explicit
+          // numeric weight or bold wins over it.
+          const sizeAt = value.search(/(?:^|\s)(?:\d+(?:\.\d+)?(?:px|pt|pc|mm|cm|in|r?em|%)(?:\s*\/\s*[\d.]+)?|\/(?:\s*[\d.]+)?)/i);
+          const head = sizeAt === -1 ? value : value.slice(0, sizeAt);
+          const candidates = head.split(/\s+/).filter((p) => /^(?:\d{1,4}|(?:extra|ultra|semi)?(?:bold|black|heavy)|normal)\b/i.test(p));
+          const token = candidates.find((p) => !/^normal$/i.test(p)) || candidates[0];
+          if (!token) continue;
+          const weight = { bold: 700, normal: 400 }[token.toLowerCase()] ?? (/^\d{1,4}$/.test(token) ? Number(token) : NaN);
+          if (!(weight >= 1 && weight <= 1000)) continue;
+          weights.add(weight);
+          if (weights.size === 7) hits.push(sheet.offset + m.index);
         }
         // A Tailwind sheet writes the same one-off values through @apply, the way heavy-weight
         // already reads @apply font-black and @apply font-[900]. The counts are shared with the

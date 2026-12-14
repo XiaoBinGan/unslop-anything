@@ -1391,6 +1391,23 @@ test("token-sprawl reads the arbitrary radii and weights in @apply", () => {
   assert.deepStrictEqual(linesFor("token-sprawl", declared + ".card { @apply rounded-[4px/6px]; }\n", "site.css"), [8]);
 });
 
+test("token-sprawl reads the font shorthand (issue #1664)", () => {
+  const shorthand = (ws) => ws.map((w, i) => `.t${i} { font: ${w} 14px/1 system-ui; }`).join("\n") + "\n";
+  // font: 600 14px/1 system-ui is weight 600.
+  assert.deepStrictEqual(linesFor("token-sprawl", shorthand([300, 350, 400, 450, 550, 650, 750]), "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", shorthand([300, 350, 400, 450, 550, 650]), "site.css"), []);
+  // The counts are shared with the declaration form, and a shorthand with no weight is not one.
+  const mixed = [300, 350, 400, 450].map((w, i) => `.a${i} { font-weight: ${w}; }`).join("\n") + "\n" + shorthand([550, 650, 750]);
+  assert.deepStrictEqual(linesFor("token-sprawl", mixed, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", ".t { font: italic 14px/1 system-ui; }\n", "site.css"), []);
+  // normal may be the style or the variant, so an explicit weight after it still counts (review).
+  const normalFirst = (ws) => ws.map((w, i) => `.t${i} { font: normal ${w} 14px system-ui; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", normalFirst([300, 350, 400, 450, 550, 650, 750]), "site.css"), [7]);
+  // The tokens after the font size are line-height and family, not a weight (review).
+  const declared = [300, 350, 400, 450, 550, 650].map((w, i) => `.t${i} { font-weight: ${w}; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", declared + ".t { font: 14px / 1 system-ui; }\n", "site.css"), []);
+});
+
 test("token-sprawl stays quiet on a real scale, pills, font files and repeats", () => {
   const scale = ["2px", "4px", "6px", "8px", "12px", "16px", "24px", "9999px", "50%", "100%", "var(--radius)", "0"].map((r, i) => `.r${i} { border-radius: ${r}; }`).join("\n") + "\n";
   assert.deepStrictEqual(linesFor("token-sprawl", scale, "site.css"), []);
