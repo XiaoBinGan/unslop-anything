@@ -2114,9 +2114,6 @@ function loadingCssMotion(code, stack) {
       }
       for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
       for (const name of cssAnimationNames(body)) keyframes.add(name);
-      // A loading rule that names its animation through a Tailwind v4 theme variable still names
-      // the keyframe (issue #1566).
-      for (const v of matches(/\banimation\s*:\s*var\(\s*--animate-([\w-]+)\s*\)/g, body)) keyframes.add(v[1]);
     }
   }
   return { keyframes, animations };
@@ -3515,6 +3512,15 @@ function cssPixels(value) {
 // the border-left / border-inline-start shorthand or the width and color longhands. It takes
 // [property, value] pairs, so a stylesheet, a style attribute and a JS style object (through
 // jsStyleDeclarations) are read the same way.
+// One representative sRGB value per Tailwind hue, so a colour written as a class
+// (border-violet-500, in markup or through @apply) is judged the same way as a hex one.
+const TAILWIND_HUE = {
+  red: "#ef4444", orange: "#f97316", amber: "#f59e0b", yellow: "#eab308", lime: "#84cc16",
+  green: "#22c55e", emerald: "#10b981", teal: "#14b8a6", cyan: "#06b6d4", sky: "#0ea5e9",
+  blue: "#3b82f6", indigo: "#6366f1", violet: "#8b5cf6", purple: "#a855f7", fuchsia: "#d946ef",
+  pink: "#ec4899", rose: "#f43f5e",
+};
+
 function thickHuedSides(decls) {
   const sides = new Map();
   const side = (name) => (sides.get(name) ?? sides.set(name, {}).get(name));
@@ -6749,9 +6755,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      // Tailwind v4 keeps the whole animation in a theme variable: animation: var(--animate-bounce)
-      // has no duration of its own, and the theme entry supplies one (issue #1566).
-      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+|(?<![\w$])(["']?)animation\2\s*:\s*var\(\s*--animate-(?!(?:spin|none)(?![\w-]))[\w-]+\s*\)/, code)) {
+      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
@@ -6760,10 +6764,6 @@ const rules = [
           if (!longhandAnimationPlays(code, m.index)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
-        } else {
-          // A variable that names the same loading keyframe is the loader too.
-          const themed = /["']?animation["']?\s*:\s*var\(\s*--animate-([\w-]+)\s*\)/.exec(m[0]);
-          if (themed && loading.keyframes.has(themed[1])) continue;
         }
         hits.push(m.index);
         break;
@@ -8975,6 +8975,41 @@ const rules = [
           if (sides.length !== 1 || !cssCardBox(decls)) continue;
           const at = sheet.text.slice(rule.start, rule.end).search(new RegExp(`border-${sides[0]}`));
           hits.push(sheet.offset + rule.start + Math.max(0, at));
+        }
+        // A Tailwind sheet writes the stripe through @apply, the way token-sprawl reads
+        // @apply rounded-[7px] and heavy-weight reads @apply font-[900] (issue #1568). The classes
+        // are read as the declarations they stand for: a side width, a side colour, and a box.
+        for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
+          const classes = m[0].split(/\s+/).slice(1);
+          const decls = [];
+          // border-l-4 and border-violet-500 are one declaration between them.
+          let pendingWidth = null;
+          let pendingHue = null;
+          let pendingSide = null;
+          for (const c of classes) {
+            const side = /^(?:-)?border-([lrtbse])(?:-(\d+))?$/.exec(c);
+            if (side) {
+              const name = { l: "left", r: "right", t: "top", b: "bottom", s: "inline-start", e: "inline-end" }[side[1]];
+              pendingWidth = side[2] ? `${Number(side[2]) * 4}px` : "1px";
+              pendingSide = name;
+              continue;
+            }
+            const hue = /^(?:border-)(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}$/.exec(c);
+            if (hue) {
+              pendingHue = TAILWIND_HUE[hue[1]];
+              continue;
+            }
+            if (/^(?:rounded(?:-[a-z0-9\[\]._-]+)?|p-\d+|px-\d+|py-\d+|shadow(?:-[a-z0-9-]+)?|bg-[a-z]+-\d{2,3})$/.test(c)) decls.push(["border-radius", "0.5rem"]);
+          }
+          if (pendingSide) decls.push([`border-${pendingSide}`, `${pendingWidth} solid ${pendingHue ?? "currentColor"}`]);
+          const sides = thickHuedSides(decls);
+          if (sides.length !== 1 || !cssCardBox(decls) || !pendingHue) continue;
+          // @apply carries no selector of its own, so the guard reads the rule that owns it,
+          // the way the declaration path already does (review).
+          const ownerAt = [...styleRules(sheet.text)].filter((r) => r.start <= m.index && m.index <= r.end).pop();
+          const ownerSelector = ownerAt ? [...(ownerAt.parents || []), ownerAt.prelude].join(" ") : "";
+          if (ownerSelector && EDGE_QUIET_SELECTOR.test(ownerSelector)) continue;
+          hits.push(sheet.offset + m.index);
         }
         // The same stripe drawn by a ::before or ::after bar along one side of a card, often
         // shaped in one rule and colored per card in the next.
