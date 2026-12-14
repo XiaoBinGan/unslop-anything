@@ -367,6 +367,11 @@ function extract(text, file) {
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  // Flutter's named route table: routes: { '/settings': (context) => ... }. The key is the route
+  // path, and it sits inside the routes map rather than after a path: label (issue #1634).
+  each(/\broutes\s*:\s*\{([^{}]*)\}/g, (m) => {
+    for (const k of m[1].matchAll(/["'`](\/[^"'`]*)["'`]\s*:/g)) add("route", k[1], m.index + k.index);
+  });
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
   return items;

@@ -143,6 +143,18 @@ test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
   assert.ok(Date.now() - started < 2000, "hostile navigation calls should not stall record");
 });
 
+test("record reads Flutter's named route table (issue #1634)", () => {
+  // MaterialApp's routes map: { '/path': (context) => Page() }.
+  assert.deepStrictEqual(
+    values("MaterialApp(\n  routes: {\n    '/settings': (context) => const SettingsPage(),\n    '/profile': (context) => const ProfilePage(),\n  },\n)\n", "a.dart"),
+    ["route /profile", "route /settings"],
+  );
+  // go_router's path: still counts, and an empty or non-route map adds nothing.
+  assert.deepStrictEqual(values("GoRoute(path: '/home', builder: null)\n", "a.dart"), ["route /home"]);
+  assert.deepStrictEqual(values("MaterialApp(routes: {})\n", "a.dart"), []);
+  assert.deepStrictEqual(values("MaterialApp(routes: { foo: 1 })\n", "a.dart"), []);
+});
+
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('saveButton.accessibilityIdentifier = "loginButton"\n', "a.swift"), ["testid loginButton"]);
