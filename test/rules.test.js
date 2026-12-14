@@ -1338,6 +1338,20 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
   assert.deepStrictEqual(linesFor("default-accent", page, "index.html"), [1]);
 });
 
+test("default-accent reads Tailwind's var() and theme() accent (issue #1658)", () => {
+  assert.ok(flags("default-accent", ":root { --primary: var(--color-violet-600); }", "app.css"));
+  assert.ok(flags("default-accent", ".btn { background-color: var(--color-indigo-600); }", "app.css"));
+  assert.ok(flags("default-accent", ".btn { background-color: theme(colors.indigo.600); }", "app.css"));
+  assert.ok(flags("default-accent", ".btn { background-color: theme('colors.indigo.600'); }", "app.css"));
+  assert.ok(flags("default-accent", ".btn { background-color: theme(--color-indigo-600); }", "app.css"));
+  // A neutral entry, a dark stop and a local definition are not the accent.
+  assert.ok(!flags("default-accent", ":root { --primary: var(--color-gray-600); }", "app.css"));
+  assert.ok(!flags("default-accent", ":root { --primary: var(--color-indigo-900); }", "app.css"));
+  assert.ok(!flags("default-accent", ":root { --color-violet-600: #6b7280; --primary: var(--color-violet-600); }", "app.css"));
+  // An inherited name must not throw.
+  assert.doesNotThrow(() => scanSource(":root { --primary: var(--color-constructor); }", "app.css", { kind: "web" }));
+});
+
 test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {
   const no = [
     [".hero { background: linear-gradient(90deg, #4f46e5, #ec4899); }\n", "site.css"],
