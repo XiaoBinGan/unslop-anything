@@ -708,6 +708,9 @@ test("edge-stripe reads a stripe written in @apply (issue #1568)", () => {
   // A Tailwind sheet writes the same stripe through @apply.
   assert.ok(flags("edge-stripe", ".card { @apply rounded-xl border-l-4 border-violet-500 p-4; }", "card.css"));
   assert.ok(flags("edge-stripe", ".card { @apply border-l-4 border-emerald-500 p-4 bg-white; }", "card.css"));
+  // A quote, a toast or a cell is exempt by its selector in the declaration path, and the
+  // @apply form has to follow the rule that owns it (review).
+  assert.ok(!flags("edge-stripe", ".toast-card { @apply rounded-xl border-l-4 border-violet-500; }", "app.css"));
   // All four sides, no colour, a hairline and a grey border are not the one-sided hue.
   for (const src of [
     ".card { @apply rounded-xl border-4 border-violet-500 p-4; }",

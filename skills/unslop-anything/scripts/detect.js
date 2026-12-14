@@ -9004,7 +9004,11 @@ const rules = [
           if (pendingSide) decls.push([`border-${pendingSide}`, `${pendingWidth} solid ${pendingHue ?? "currentColor"}`]);
           const sides = thickHuedSides(decls);
           if (sides.length !== 1 || !cssCardBox(decls) || !pendingHue) continue;
-          if (EDGE_QUIET_SELECTOR.test(m[0])) continue;
+          // @apply carries no selector of its own, so the guard reads the rule that owns it,
+          // the way the declaration path already does (review).
+          const ownerAt = [...styleRules(sheet.text)].filter((r) => r.start <= m.index && m.index <= r.end).pop();
+          const ownerSelector = ownerAt ? [...(ownerAt.parents || []), ownerAt.prelude].join(" ") : "";
+          if (ownerSelector && EDGE_QUIET_SELECTOR.test(ownerSelector)) continue;
           hits.push(sheet.offset + m.index);
         }
         // The same stripe drawn by a ::before or ::after bar along one side of a card, often
