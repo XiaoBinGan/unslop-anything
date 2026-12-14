@@ -6511,14 +6511,15 @@ const rules = [
           hits.push(m.index);
         }
       }
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-        const c = m[0];
-        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
-        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) continue;
+      // The four parts have to sit in one class list, and a cn() call, a template literal or an
+      // @apply directive may spread them over several strings (issue #1570).
+      const isBlob = (c) => {
+        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) return false;
+        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) return false;
         const arbitrary = /(?<![\w-])blur-\[(\d+(?:\.\d+)?)(px|rem|em)\](?![\w-])/.exec(c);
         const blurPx = arbitrary ? +arbitrary[1] * (arbitrary[2] === "px" ? 1 : 16) : 0;
         const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || blurPx >= 40;
-        if (!largeBlur) continue;
+        if (!largeBlur) return false;
         // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
         // (background, muted, card, secondary...) are neutral and stay quiet.
         // Gradient blobs carry their color in from-/via-/to- stops behind bg-gradient-to-*,
@@ -6539,8 +6540,35 @@ const rules = [
 
             return [...hexColors(bg, "css"), ...cssFunctionColors(bg)].some(isSaturated);
           });
-        if (!solidColor && !gradientColor && !arbitraryColor) continue;
-        hits.push(m.index);
+        return solidColor || gradientColor || arbitraryColor;
+      };
+      const quotedHits = [];
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        if (isBlob(m[0])) quotedHits.push(m.index);
+      }
+      hits.push(...quotedHits);
+      // Every string of one className={...} expression is one class list, except the two sides of
+      // a ternary: only one of them is in the DOM at a time, so joining them would invent a blob
+      // neither branch draws (review). The two arms are read apart, each with whatever surrounds
+      // the ternary, so the arguments of a cn() call still pair up.
+      for (const m of matches(/\bclass(?:Name)?\s*=\s*\{/g, code)) {
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        if (close <= open || close - open > 4000) continue;
+        const body = code.slice(open + 1, close);
+        const read = (text) => {
+          const literals = text.match(/["'`][^"'`\n]*["'`]/g);
+          return literals && isBlob(` ${literals.join(" ").replace(/["'`]/g, " ")} `);
+        };
+        const arms = /\?([^:]*):([^,)]*)/.exec(body);
+        const hit = arms ? read(body.replace(arms[0], ` ${arms[1]} `)) || read(body.replace(arms[0], ` ${arms[2]} `)) : read(body);
+        // A blob whose whole class list is one literal already reported on its own line, so the
+        // brace is not reported a second time (review).
+        if (hit && !quotedHits.some((q) => q > open && q < close)) hits.push(open + 1);
+      }
+      // A Tailwind sheet writes the same blob in one @apply.
+      for (const m of matches(/@apply\b[^;{}]*/gi, code)) {
+        if (isBlob(` ${m[0].replace(/@apply/i, " ")} `)) hits.push(m.index);
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
       // and a non-gray background. backdrop-filter is glass-everywhere.

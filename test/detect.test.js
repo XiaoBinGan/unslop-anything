@@ -12245,6 +12245,24 @@ test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BAC
   assert.deepStrictEqual(lines(volumeThenBack), []);
 });
 
+test("decorative-blob reads a blob split across strings or written in @apply (issue #1570)", () => {
+  const lines = (src, file = "A.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  // The shape and the paint may sit in different strings of one call.
+  assert.deepStrictEqual(lines('<div className={cn("absolute rounded-full", "bg-purple-500 blur-3xl")}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className={`absolute rounded-full bg-purple-500 blur-3xl`}>x</div>\n'), [1]);
+  // A Tailwind sheet writes the same blob in one @apply.
+  assert.deepStrictEqual(lines(".blob { @apply absolute rounded-full bg-purple-500 blur-3xl; }\n", "a.css"), [1]);
+  // A neutral paint, a small blur and a missing radius all stay quiet.
+  assert.deepStrictEqual(lines('<div className={cn("absolute rounded-full bg-gray-500 blur-3xl")}>x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className={cn("absolute rounded-full bg-purple-500 blur-sm")}>x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className={cn("absolute bg-purple-500 blur-3xl")}>x</div>\n'), []);
+  // The two sides of a ternary are never in the DOM together, so joining them invents a blob.
+  assert.deepStrictEqual(lines('<div className={open ? "absolute rounded-full" : "bg-purple-500 blur-3xl"}>x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className={open ? "absolute rounded-full bg-purple-500 blur-3xl" : "p-2"}>x</div>\n'), [1]);
+  // A class list in one cross-line literal reports once, on its own line.
+  assert.deepStrictEqual(lines('<div className={\n  "absolute rounded-full bg-purple-500 blur-3xl"\n} />\n'), [2]);
+});
+
 test("decorative-blob reads the native blurred circle (issue #982, #983, #984)", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.indigo.opacity(0.4)).frame(width: 320, height: 320).blur(radius: 80)\n", "Hero.swift"), ["decorative-blob"]);
