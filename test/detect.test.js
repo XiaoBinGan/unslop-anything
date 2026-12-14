@@ -9393,6 +9393,18 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
 });
 
+test("icon-tile reads a tile split across a cn() call, a template or an @apply (issues #1569, #1571)", () => {
+  const lines = (src, file = "A.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  // The layout and the tint may sit in different strings of one call.
+  assert.deepStrictEqual(lines('<div className={cn("flex h-12 w-12 items-center justify-center rounded-lg", "bg-indigo-100")}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className={`flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100`}>x</div>\n'), [1]);
+  // A Tailwind sheet writes the same tile in one @apply.
+  assert.deepStrictEqual(lines(".tile { @apply flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100; }\n", "a.css"), [1]);
+  // A call without a tint or without centering is not the tile.
+  assert.deepStrictEqual(lines('<div className={cn("flex h-12 w-12 items-center justify-center rounded-lg")}>x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className={cn("flex h-12 w-12 rounded-lg bg-indigo-100")}>x</div>\n'), []);
+});
+
 test("icon-tile reads Mantine's ThemeIcon", () => {
   const tiles = (src) => scanSource(src, "Features.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").length;
   for(const src of [

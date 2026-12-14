@@ -6407,23 +6407,39 @@ const rules = [
 
         return hits;
       }
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-        const c = m[0];
-        if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
+      // A tile is judged from one class list. A cn() call and a template literal split that list
+      // over several strings, and a Tailwind sheet writes it in one @apply, so the pieces are
+      // read together (issues #1569, #1571).
+      const isTile = (c) => {
+        if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) return false;
         // The scale names the tint and the size, so the same square written with
         // arbitrary values is the same tile: size-[40px] is what size-10 draws,
         // and bg-[#6366f1]/10 is the faint wash the /5../20 stops describe.
         const tinted =
           /\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c) ||
           /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(c);
-        if (!tinted) continue;
+        if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
         const sized =
           /\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c) ||
           /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
-        if (!sized) continue;
-        if (!/\b(?:items-center|place-items-center|justify-center)\b/.test(c)) continue;
-        hits.push(m.index);
+        if (!sized) return false;
+        return /\b(?:items-center|place-items-center|justify-center)\b/.test(c);
+      };
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        if (isTile(m[0])) hits.push(m.index);
+      }
+      // Every string of one className={...} expression is one class list.
+      for (const m of matches(/\bclass(?:Name)?\s*=\s*\{/g, code)) {
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        if (close <= open || close - open > 4000) continue;
+        const literals = code.slice(open + 1, close).match(/["'`][^"'`\n]*["'`]/g);
+        if (literals && isTile(` ${literals.join(" ").replace(/["'`]/g, " ")} `)) hits.push(open + 1);
+      }
+      // A Tailwind sheet writes the same tile in one @apply.
+      for (const m of matches(/@apply\b[^;{}]*/gi, code)) {
+        if (isTile(` ${m[0].replace(/@apply/i, " ")} `)) hits.push(m.index);
       }
 
       // Mantine's <ThemeIcon> draws the same tile; its default size md is 28px
