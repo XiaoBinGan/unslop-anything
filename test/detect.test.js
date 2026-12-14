@@ -7286,6 +7286,12 @@ test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => 
   // A directive wrapped across lines is read only in a stylesheet: in HTML markup the line still
   // ends it (review).
   assert.deepStrictEqual(scanSource("@apply\nanimate-ping\n", "a.html", { kind: "web" }).map((f) => f.rule), []);
+  const styleBlock = "<template><div /></template>\n<style>\n.badge { @apply rounded-full\n  animate-pulse; }\n.btn { @apply rounded-md\n  focus:outline-none; }\n.eyebrow { @apply text-xs\n  uppercase tracking-widest; }\n.dot { @apply absolute\n  h-2 w-2 rounded-full bg-green-500; }\n</style>\n";
+  assert.deepStrictEqual(
+    scanSource(styleBlock, "A.vue", { kind: "web" }).map((f) => `${f.rule}:${f.line}`).sort(),
+    ["decorative-pulse:3", "focus-removed:6", "reduced-motion:3", "status-dot:9", "tracked-caps-label:7"],
+  );
+  assert.deepStrictEqual(scanSource("<p>@apply uppercase\ntracking-widest</p>\n<p>@apply rounded-full\nh-2 w-2 bg-green-500</p>\n", "a.html", { kind: "web" }), []);
   // The focus replacement capture spans the same directive, so a wrapped ring-2 keeps the focus.
   assert.deepStrictEqual(rules(".btn:focus { @apply\n  outline-none ring-2; }\n"), []);
   assert.ok(rules(".btn:focus { @apply\n  outline-none; }\n").includes("focus-removed"));

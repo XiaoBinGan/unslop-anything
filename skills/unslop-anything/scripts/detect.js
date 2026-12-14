@@ -792,13 +792,31 @@ function shownText(html, budget) {
   return out;
 }
 
-// Vuetify, Element Plus, Ionic, Quasar and Nuxt UI buttons render a button or a link (issue #1435).
-// The span an @apply directive may cover: to its semicolon or brace, and across line breaks only
-// where the text is a stylesheet. Markup text and script strings end at the line (review of #1666).
-function applySpan(stack) {
-  return ["css", "scss", "sass", "less", "pcss", "postcss"].includes(stack) ? "[^;{}]*" : "[^;{}\n]*";
+function applyDirectives(code, stack) {
+  const line = [...matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)];
+  const sheets = stylesheets(code, stack);
+  if (!sheets.length) return line;
+  const out = [];
+  const wrapped = /@apply\b[^;{}]*/y;
+  let s = 0;
+  let end = -1;
+  for (const m of line) {
+    if (m.index < end) continue;
+    while (s < sheets.length && sheets[s].offset + sheets[s].text.length <= m.index) s++;
+    const sheet = sheets[s];
+    if (!sheet || sheet.offset > m.index) {
+      out.push(m);
+      continue;
+    }
+    wrapped.lastIndex = m.index - sheet.offset;
+    const w = wrapped.exec(sheet.text);
+    end = m.index + w[0].length;
+    out.push(Object.assign([w[0]], { index: m.index }));
+  }
+  return out;
 }
 
+// Vuetify, Element Plus, Ionic, Quasar and Nuxt UI buttons render a button or a link (issue #1435).
 const ARROW_LABEL_TAGS = ["a", "Link", "NuxtLink", "RouterLink", "router-link", "button", "Button", "v-btn", "VBtn", "el-button", "ElButton", "ion-button", "IonButton", "q-btn", "QBtn", "UButton"];
 
 // Where a link or button label ends in an arrow alone in its own span, like Tailwind UI's
@@ -4590,7 +4608,7 @@ const rules = [
       // A Tailwind v3 sheet applies the dot from a class:
       // .dot { @apply h-2 w-2 rounded-full bg-green-500; }. That is the same dot as
       // the class string in JSX, judged by the same size and round checks.
-      for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+      for (const m of applyDirectives(code, stack)) {
         const c = m[0];
         if (!/\brounded-full\b/.test(c) || /\banimate-spin\b/.test(c)) continue;
         const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
@@ -6353,7 +6371,7 @@ const rules = [
       // Match each @apply span once and test the classes inside it, as status-dot
       // does: a lookahead per @apply rereads to the end of the line every time,
       // which is quadratic on a long line of repeated @apply (issue #1563).
-      for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+      for (const m of applyDirectives(code, stack)) {
         if (!/\buppercase\b/.test(m[0]) || !/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) continue;
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
@@ -6658,7 +6676,7 @@ const rules = [
       // its start (content: "I'm"; @apply font-['Inter'] ...) does not hold its classes.
       const classStrings = [...matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)];
       let before = -1;
-      const applyLines = [...matches(/(?<![\w-])@apply\b[^;{}]*/g, code)].filter((a) => {
+      const applyLines = [...applyDirectives(code, stack)].filter((a) => {
         while (before + 1 < classStrings.length && classStrings[before + 1].index < a.index) before++;
         const s = classStrings[before];
         return !s || a.index + a[0].length >= s.index + s[0].length;
@@ -6859,7 +6877,7 @@ const rules = [
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
         const applyLoop = new RegExp(String.raw`\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
-        for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+        for (const m of applyDirectives(code, stack)) {
           if (!applyLoop.test(m[0])) continue;
           if (isSkeletonPulse(code, m, file)) continue;
           const back = code.slice(Math.max(0, m.index - 200), m.index);
@@ -6962,7 +6980,7 @@ const rules = [
       // has no motion-safe: or motion-reduce: variant on its line, and reads like the
       // same class in a className. A spinner and a skeleton keep their exemption.
       const applyAnim = /\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s\]"'`]+\])/;
-      for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+      for (const m of applyDirectives(code, stack)) {
         if (!applyAnim.test(m[0])) continue;
         if (/\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
@@ -7718,7 +7736,7 @@ const rules = [
       // A Tailwind v3 project keeps component classes in `@apply`, and the
       // at-rule removes the focus ring like the same classes in a class string
       // (issue #706). Each line is judged on its own, by the same rule.
-      for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+      for (const m of applyDirectives(code, stack)) {
         const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
         if (at === -1) continue;
         const open = code.lastIndexOf("{", m.index);
@@ -9488,7 +9506,7 @@ const rules = [
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
       const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
-        for (const m of matches(new RegExp(`(?<![\\w-])@apply\\b${applySpan(stack)}`, "g"), code)) {
+        for (const m of applyDirectives(code, stack)) {
           if (/\b(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
             found.push(m.index);
             break;
@@ -9566,7 +9584,7 @@ const rules = [
         // A Tailwind sheet writes the same one-off values through @apply, the way heavy-weight
         // already reads @apply font-black and @apply font-[900]. The counts are shared with the
         // declarations above, since it is one stylesheet either way.
-        for (const m of matches(new RegExp(`@apply\\b${applySpan(stack)}`, "gi"), sheet.text)) {
+        for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
           for (const a of m[0].matchAll(/(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\][\s]+)\]/g)) {
             if (/^font$/i.test(a[1])) {
               const weight = Number(a[2]);
