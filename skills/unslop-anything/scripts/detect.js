@@ -3512,6 +3512,15 @@ function cssPixels(value) {
 // the border-left / border-inline-start shorthand or the width and color longhands. It takes
 // [property, value] pairs, so a stylesheet, a style attribute and a JS style object (through
 // jsStyleDeclarations) are read the same way.
+// One representative sRGB value per Tailwind hue, so a colour written as a class
+// (border-violet-500, in markup or through @apply) is judged the same way as a hex one.
+const TAILWIND_HUE = {
+  red: "#ef4444", orange: "#f97316", amber: "#f59e0b", yellow: "#eab308", lime: "#84cc16",
+  green: "#22c55e", emerald: "#10b981", teal: "#14b8a6", cyan: "#06b6d4", sky: "#0ea5e9",
+  blue: "#3b82f6", indigo: "#6366f1", violet: "#8b5cf6", purple: "#a855f7", fuchsia: "#d946ef",
+  pink: "#ec4899", rose: "#f43f5e",
+};
+
 function thickHuedSides(decls) {
   const sides = new Map();
   const side = (name) => (sides.get(name) ?? sides.set(name, {}).get(name));
@@ -6511,15 +6520,14 @@ const rules = [
           hits.push(m.index);
         }
       }
-      // The four parts have to sit in one class list, and a cn() call, a template literal or an
-      // @apply directive may spread them over several strings (issue #1570).
-      const isBlob = (c) => {
-        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) return false;
-        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) return false;
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        const c = m[0];
+        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
+        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) continue;
         const arbitrary = /(?<![\w-])blur-\[(\d+(?:\.\d+)?)(px|rem|em)\](?![\w-])/.exec(c);
         const blurPx = arbitrary ? +arbitrary[1] * (arbitrary[2] === "px" ? 1 : 16) : 0;
         const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || blurPx >= 40;
-        if (!largeBlur) return false;
+        if (!largeBlur) continue;
         // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
         // (background, muted, card, secondary...) are neutral and stay quiet.
         // Gradient blobs carry their color in from-/via-/to- stops behind bg-gradient-to-*,
@@ -6540,35 +6548,8 @@ const rules = [
 
             return [...hexColors(bg, "css"), ...cssFunctionColors(bg)].some(isSaturated);
           });
-        return solidColor || gradientColor || arbitraryColor;
-      };
-      const quotedHits = [];
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-        if (isBlob(m[0])) quotedHits.push(m.index);
-      }
-      hits.push(...quotedHits);
-      // Every string of one className={...} expression is one class list, except the two sides of
-      // a ternary: only one of them is in the DOM at a time, so joining them would invent a blob
-      // neither branch draws (review). The two arms are read apart, each with whatever surrounds
-      // the ternary, so the arguments of a cn() call still pair up.
-      for (const m of matches(/\bclass(?:Name)?\s*=\s*\{/g, code)) {
-        const open = m.index + m[0].length - 1;
-        const close = closeOf(code, open);
-        if (close <= open || close - open > 4000) continue;
-        const body = code.slice(open + 1, close);
-        const read = (text) => {
-          const literals = text.match(/["'`][^"'`\n]*["'`]/g);
-          return literals && isBlob(` ${literals.join(" ").replace(/["'`]/g, " ")} `);
-        };
-        const arms = /\?([^:]*):([^,)]*)/.exec(body);
-        const hit = arms ? read(body.replace(arms[0], ` ${arms[1]} `)) || read(body.replace(arms[0], ` ${arms[2]} `)) : read(body);
-        // A blob whose whole class list is one literal already reported on its own line, so the
-        // brace is not reported a second time (review).
-        if (hit && !quotedHits.some((q) => q > open && q < close)) hits.push(open + 1);
-      }
-      // A Tailwind sheet writes the same blob in one @apply.
-      for (const m of matches(/@apply\b[^;{}]*/gi, code)) {
-        if (isBlob(` ${m[0].replace(/@apply/i, " ")} `)) hits.push(m.index);
+        if (!solidColor && !gradientColor && !arbitraryColor) continue;
+        hits.push(m.index);
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
       // and a non-gray background. backdrop-filter is glass-everywhere.
@@ -8994,6 +8975,41 @@ const rules = [
           if (sides.length !== 1 || !cssCardBox(decls)) continue;
           const at = sheet.text.slice(rule.start, rule.end).search(new RegExp(`border-${sides[0]}`));
           hits.push(sheet.offset + rule.start + Math.max(0, at));
+        }
+        // A Tailwind sheet writes the stripe through @apply, the way token-sprawl reads
+        // @apply rounded-[7px] and heavy-weight reads @apply font-[900] (issue #1568). The classes
+        // are read as the declarations they stand for: a side width, a side colour, and a box.
+        for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
+          const classes = m[0].split(/\s+/).slice(1);
+          const decls = [];
+          // border-l-4 and border-violet-500 are one declaration between them.
+          let pendingWidth = null;
+          let pendingHue = null;
+          let pendingSide = null;
+          for (const c of classes) {
+            const side = /^(?:-)?border-([lrtbse])(?:-(\d+))?$/.exec(c);
+            if (side) {
+              const name = { l: "left", r: "right", t: "top", b: "bottom", s: "inline-start", e: "inline-end" }[side[1]];
+              pendingWidth = side[2] ? `${Number(side[2]) * 4}px` : "1px";
+              pendingSide = name;
+              continue;
+            }
+            const hue = /^(?:border-)(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}$/.exec(c);
+            if (hue) {
+              pendingHue = TAILWIND_HUE[hue[1]];
+              continue;
+            }
+            if (/^(?:rounded(?:-[a-z0-9\[\]._-]+)?|p-\d+|px-\d+|py-\d+|shadow(?:-[a-z0-9-]+)?|bg-[a-z]+-\d{2,3})$/.test(c)) decls.push(["border-radius", "0.5rem"]);
+          }
+          if (pendingSide) decls.push([`border-${pendingSide}`, `${pendingWidth} solid ${pendingHue ?? "currentColor"}`]);
+          const sides = thickHuedSides(decls);
+          if (sides.length !== 1 || !cssCardBox(decls) || !pendingHue) continue;
+          // @apply carries no selector of its own, so the guard reads the rule that owns it,
+          // the way the declaration path already does (review).
+          const ownerAt = [...styleRules(sheet.text)].filter((r) => r.start <= m.index && m.index <= r.end).pop();
+          const ownerSelector = ownerAt ? [...(ownerAt.parents || []), ownerAt.prelude].join(" ") : "";
+          if (ownerSelector && EDGE_QUIET_SELECTOR.test(ownerSelector)) continue;
+          hits.push(sheet.offset + m.index);
         }
         // The same stripe drawn by a ::before or ::after bar along one side of a card, often
         // shaped in one rule and colored per card in the next.
