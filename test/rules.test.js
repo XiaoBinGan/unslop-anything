@@ -723,6 +723,16 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
 });
 
+test("edge-stripe reads a Tailwind theme-variable hue (issue #1659)", () => {
+  assert.ok(flags("edge-stripe", ".card { border-left: 4px solid var(--color-indigo-500); border-radius: 8px; }", "app.css"));
+  assert.ok(flags("edge-stripe", ".card { border-left: 4px solid theme(colors.indigo.500); border-radius: 8px; }", "app.css"));
+  assert.ok(flags("edge-stripe", ".card { border-left: 4px solid theme('colors.indigo.500'); border-radius: 8px; }", "app.css"));
+  // A fallback after the comma does not hide the theme variable, and a neutral one stays quiet.
+  assert.ok(flags("edge-stripe", ".card { border-left: 4px solid var(--color-indigo-500, #fff); border-radius: 8px; }", "app.css"));
+  assert.ok(!flags("edge-stripe", ".card { border-left: 4px solid var(--color-gray-300); border-radius: 8px; }", "app.css"));
+  assert.doesNotThrow(() => scanSource(".card { border-left: 4px solid var(--color-constructor-500); border-radius: 8px; }", "app.css", { kind: "web" }));
+});
+
 test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
   const no = [
     ['<blockquote className="rounded border-l-4 border-indigo-500 bg-indigo-50 pl-4">Quote</blockquote>', "Post.tsx"],
