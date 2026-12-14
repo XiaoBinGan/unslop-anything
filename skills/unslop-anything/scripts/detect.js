@@ -5780,7 +5780,7 @@ const rules = [
         // A translate on one axis is not reset by the other: translate-y-2 with
         // group-hover:translate-x-0 still sits low (#499 review).
         const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
-        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
+        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:translate-([xy])-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\]|full)/g)].map((a) => a[1]);
         return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
       };
       // The `[? index, : index, else end]` of the first ternary in `text`, skipping strings,
@@ -5855,6 +5855,11 @@ const rules = [
         const end = closeIndex(code, open, true);
         exprEnd = end === -1 ? code.length : end;
         if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
+      }
+      // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a
+      // group-hover class, and it is the same thing nobody can reach on a phone (issue #1663).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, code)) {
+        if (reveals(m[0].replace(/@apply/i, " "))) found.push(m.index);
       }
       return found;
     },

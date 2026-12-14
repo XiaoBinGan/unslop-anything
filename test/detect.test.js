@@ -3496,6 +3496,19 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
   }
 });
 
+test("hover-only reads a hover reveal written in @apply (issue #1663)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a group-hover class.
+  assert.deepStrictEqual(lines(".card { @apply opacity-0 group-hover:opacity-100; }\n"), [1]);
+  assert.deepStrictEqual(lines(".card { @apply hidden group-hover:block; }\n"), [1]);
+  // One half alone is not a reveal, and the attribute form still reports.
+  assert.deepStrictEqual(lines(".card { @apply opacity-0; }\n"), []);
+  assert.deepStrictEqual(lines('<span className="opacity-0 group-hover:opacity-100">x</span>\n'), [1]);
+  // A named group resets the same axis, and a reset on the other axis does not (review).
+  assert.deepStrictEqual(lines('<div className="translate-y-2 group-hover/card:translate-y-0">x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="translate-y-2 group-hover/card:translate-x-0">x</div>\n'), []);
+});
+
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {
   const src = '<div>\n  <span\n    className="opacity-0 group-hover:opacity-100">Delete</span>\n</div>\n';
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line), [3]);
