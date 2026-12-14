@@ -3496,6 +3496,31 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
   }
 });
 
+test("hover-scale reads a :hover rule written in @apply (issue #1662)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+  // A Tailwind v3 sheet writes the hover state as its own rule.
+  assert.deepStrictEqual(lines(".card:hover { @apply scale-105; }\n"), [1]);
+  assert.deepStrictEqual(lines(".tile:hover { @apply -translate-y-1; }\n"), [1]);
+  assert.deepStrictEqual(lines(".card:hover { @apply scale-[1.05]; }\n"), [1]);
+  // A non-growing utility, a rule without :hover, and the class form keep their behaviour.
+  assert.deepStrictEqual(lines(".card:hover { @apply text-red-500; }\n"), []);
+  assert.deepStrictEqual(lines(".card { @apply scale-105; }\n"), []);
+  assert.deepStrictEqual(lines(".card { @apply hover:scale-105; }\n"), [1]);
+  assert.deepStrictEqual(lines(".card:hover { transform: scale(1.05); }\n"), [1]);
+  // :hover has to be on the element that grows, and the finding is on the selector's line.
+  assert.deepStrictEqual(lines(".card:hover img { @apply scale-110; }\n"), []);
+  assert.deepStrictEqual(lines(".card:not(:hover) { @apply scale-105; }\n"), []);
+  assert.deepStrictEqual(lines(".card:hover { content: \"@apply scale-105 \"; }\n"), []);
+  assert.deepStrictEqual(lines(".card:hover {\n  color: red;\n  @apply scale-105;\n}\n"), [1]);
+  // A nested child inside a hover rule is not the growing element, and the parent still reports.
+  assert.deepStrictEqual(lines(".card:hover { & .label { @apply scale-105; } }\n"), []);
+  assert.deepStrictEqual(lines(".card:hover { @apply scale-105; & .label { color: red; } }\n"), [1]);
+  // A multidigit or fractional lift counts, and -translate-y-0 is not a lift.
+  assert.deepStrictEqual(lines(".t:hover { @apply -translate-y-10; }\n"), [1]);
+  assert.deepStrictEqual(lines(".t:hover { @apply -translate-y-1.5; }\n"), [1]);
+  assert.deepStrictEqual(lines(".t:hover { @apply -translate-y-0; }\n"), []);
+});
+
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {
   const src = '<div>\n  <span\n    className="opacity-0 group-hover:opacity-100">Delete</span>\n</div>\n';
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line), [3]);

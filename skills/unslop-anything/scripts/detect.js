@@ -5856,6 +5856,11 @@ const rules = [
         exprEnd = end === -1 ? code.length : end;
         if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
       }
+      // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a
+      // group-hover class, and it is the same thing nobody can reach on a phone (issue #1663).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, code)) {
+        if (reveals(m[0].replace(/@apply/i, " "))) found.push(m.index);
+      }
       return found;
     },
   },
@@ -6692,6 +6697,47 @@ const rules = [
       // nested transition or text inside another attribute.
       // Motion for Vue (motion-v, #1145): a bound :whileHover / :while-hover object on a
       // <motion.*> or <m.*> component, read the same way.
+      // A Tailwind v3 sheet writes the hover state as its own rule:
+      // .card:hover { @apply scale-105; } is the same grow as transform: scale(1.05) there
+      // (issue #1662). The utility is read from the directive, and the :hover selector comes
+      // from the rule that owns it.
+      const grow = /^(?:scale-1(?:0[2-9]|[1-9]\d)|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])$/;
+      // A lift may be multidigit (10) or fractional (1.5); -translate-y-0 is not a lift (review).
+      const lift = /^(?:-translate-y-(?:(?:\d+\.\d*[1-9]|\d*\.\d+|[1-9]\d*)|px|\[[^\]]+\])|translate-y-\[-[^\]]+\])$/;
+      if (stack !== "js" && stack !== "web" && stack !== "css") return hits;
+      // :hover has to sit on the element that grows: in `.card:hover img` the image is what the
+      // rule targets, so the card's hover condition is not the growing element's (review).
+      const hoverOnTarget = (selector) =>
+        splitCssValue(selector, ",").some((part) => {
+          const target = part.trim().split(/\s+|>|\+|~/).filter(Boolean).pop() || "";
+          return /:hover(?![\w-])/.test(target) && !/:not\([^()]*:hover/.test(target);
+        });
+      const stripsQuotes = (text) => text.replace(/"[^"]*"|'[^']*'/g, (m) => m.replace(/[^\n]/g, " "));
+      for (const sheet of stylesheets(code, stack)) {
+        // styleRules with includeOuter, so a rule holding a nested child is still read; the body is
+        // the rule's own ranges, so a nested child's @apply is not attributed to the parent.
+        for (const rule of styleRules(sheet.text, true)) {
+          // The hover condition must sit on this rule's own selector: a nested child inside a
+          // :hover parent inherits the condition, but the scale applies to the child's target,
+          // which is not hovered (review).
+          const own = rule.prelude || "";
+          if (!/:hover\b/.test(own) || !hoverOnTarget(own)) continue;
+          // segments are the rule's own text between its children, so a nested child's @apply is
+          // not attributed to the parent (review).
+          // rule.segments holds the text between the rule's children; it is only filled when the
+          // rule has children, so in that case the child text is never read as the parent's own
+          // (review). A leaf rule has no segments and its whole body is its own.
+          // ranges holds the rule's own text around its children, so a nested child's @apply is
+          // not attributed to the parent (review).
+          const decls = (rule.ranges ? rule.ranges.map(([a, b]) => sheet.text.slice(a, b)).join(" ") : sheet.text.slice(rule.start, rule.end));
+          const body = stripsQuotes(decls);
+          for (const a of matches(/@apply\b[^;{}]*/g, body)) {
+            const hit = a[0].split(/\s+/).slice(1).some((c) => grow.test(c) || lift.test(c));
+            // Record the selector line, not an offset into the body (review).
+            if (hit) hits.push(sheet.offset + rule.at);
+          }
+        }
+      }
       if (stack !== "web" || !(code.includes("v-motion") || /<m(?:otion)?\.[\w-]/.test(code))) return hits;
       const budget = { spent: 0 };
       let previousEnd = -1;
