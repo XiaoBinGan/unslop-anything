@@ -1445,6 +1445,16 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   );
 });
 
+test("icon-tile reads a Tailwind theme-variable tint (issue #1661)", () => {
+  const tile = (bg) => `.feature-icon { background: ${bg}; width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }`;
+  assert.ok(flags("icon-tile", tile("var(--color-indigo-50)"), "app.css"));
+  assert.ok(flags("icon-tile", tile("theme(colors.indigo.50)"), "app.css"));
+  assert.ok(flags("icon-tile", tile("theme('colors.indigo.50')"), "app.css"));
+  assert.ok(!flags("icon-tile", tile("var(--color-gray-100)"), "app.css"));
+  assert.ok(!flags("icon-tile", tile("var(--color-indigo-600)"), "app.css"));
+  assert.doesNotThrow(() => scanSource(tile("var(--color-constructor-50)"), "app.css", { kind: "web" }));
+});
+
 test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fills and other sizes", () => {
   const tile = (selector, background, size = "40px", radius = "10px", display = "display: flex; align-items: center; justify-content: center;") =>
     `${selector} { width: ${size}; height: ${size}; border-radius: ${radius}; ${display} background: ${background}; }\n`;

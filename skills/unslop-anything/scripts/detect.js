@@ -3117,10 +3117,7 @@ function lowerHtmlNames(code, file) {
   if (!/\.(?:html?|twig|njk|liquid|hbs|handlebars|ejs)$/i.test(file || "")) return code;
   return code.replace(/<\/?[A-Za-z][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*/g, (tag) =>
     tag.replace(/"[^"]*"|'[^']*'|[^"']+/g, (part) =>
-      // An unquoted value (id=SR-ONLY) is a value, not a name, and keeps its case.
-      part[0] === '"' || part[0] === "'"
-        ? part
-        : part.replace(/=\s*[^\s"'=<>`]+|[A-Za-z][\w:.-]*/g, (name) => (name[0] === "=" || /[a-z]/.test(name) ? name : name.toLowerCase())),
+      part[0] === '"' || part[0] === "'" ? part : part.replace(/[A-Za-z][\w:.-]*/g, (name) => (/[a-z]/.test(name) ? name : name.toLowerCase())),
     ),
   );
 }
@@ -3686,7 +3683,55 @@ function eachSelectorRule(css, onRule) {
 
 // A pale tint or a faint wash of a color, what an icon tile sits on: a light hued color, a hued
 // color at 4-25% alpha, or color-mix() of a hued color at 4-25% into transparent or white.
+// Tailwind v4 writes its palette as a theme variable or a theme() call: var(--color-indigo-600)
+// is #4f46e5, and theme(colors.indigo.600) is the same colour. The hue name and its stop carry
+// the colour, so the named value is read the way a hex one would be (issues #1658, #1659, #1661).
+// Maps, not object literals: a hue called `constructor` must resolve to nothing rather than to the
+// inherited function, which would throw on the string operation below (review).
+const TW_HUE_HEX = new Map([
+  ["red", "#ef4444"], ["orange", "#f97316"], ["amber", "#f59e0b"], ["yellow", "#eab308"],
+  ["lime", "#84cc16"], ["green", "#22c55e"], ["emerald", "#10b981"], ["teal", "#14b8a6"],
+  ["cyan", "#06b6d4"], ["sky", "#0ea5e9"], ["blue", "#3b82f6"], ["indigo", "#6366f1"],
+  ["violet", "#8b5cf6"], ["purple", "#a855f7"], ["fuchsia", "#d946ef"], ["pink", "#ec4899"],
+  ["rose", "#f43f5e"],
+]);
+// The pale end of each hue (the 50 and 100 stops) and the dark end (800-950), for the two
+// lightness tests the rules make.
+const TW_HUE_TINT = new Map([
+  ["red", "#fef2f2"], ["orange", "#fff7ed"], ["amber", "#fffbeb"], ["yellow", "#fefce8"],
+  ["lime", "#f7fee7"], ["green", "#f0fdf4"], ["emerald", "#ecfdf5"], ["teal", "#f0fdfa"],
+  ["cyan", "#ecfeff"], ["sky", "#f0f9ff"], ["blue", "#eff6ff"], ["indigo", "#eef2ff"],
+  ["violet", "#f5f3ff"], ["purple", "#faf5ff"], ["fuchsia", "#fdf4ff"], ["pink", "#fdf2f8"],
+  ["rose", "#fffbfa"],
+]);
+const TW_HUE_DARK = new Map([
+  ["red", "#7f1d1d"], ["orange", "#7c2d12"], ["amber", "#78350f"], ["yellow", "#713f12"],
+  ["lime", "#365314"], ["green", "#14532d"], ["emerald", "#064e3b"], ["teal", "#134e4a"],
+  ["cyan", "#164e63"], ["sky", "#0c4a6e"], ["blue", "#1e3a8a"], ["indigo", "#312e81"],
+  ["violet", "#4c1d95"], ["purple", "#3b0764"], ["fuchsia", "#701a75"], ["pink", "#831843"],
+  ["rose", "#881337"],
+]);
+function twThemeColor(value) {
+  const v = value.replace(/!important/i, "").trim();
+  // A fallback after a comma does not hide the theme variable, so it is read first.
+  const varMatch = /^var\(\s*--color-([a-z]+)(?:-(\d{2,3}))?\s*(?:,.*)?\)$/i.exec(v);
+  // theme('colors.indigo.600'), theme("colors.indigo.600") and the v4 theme(--color-indigo-600).
+  const themeMatch = /^theme\(\s*["']?(?:colors?\.)?([a-z]+)\.(\d{2,3})["']?\s*\)$/i.exec(v)
+    ?? /^theme\(\s*--color-([a-z]+)(?:-(\d{2,3}))?\s*\)$/i.exec(v);
+  const name = varMatch ? varMatch[1] : themeMatch ? themeMatch[1] : null;
+  const stop = varMatch ? varMatch[2] : themeMatch ? themeMatch[2] : undefined;
+  if (!name) return null;
+  const hue = name.toLowerCase();
+  const hex = (stop && Number(stop) <= 100 ? TW_HUE_TINT : stop && Number(stop) >= 800 ? TW_HUE_DARK : TW_HUE_HEX).get(hue);
+  return hex ? hex.replace("#", "").toUpperCase() : null;
+}
+
 function paleTint(value) {
+  const themed = twThemeColor(value);
+  if (themed !== null) {
+    const { s, l } = hexToHsl(themed);
+    return s >= 0.25 && l >= 0.75;
+  }
   for (const m of matches(/#[\da-f]{6}([\da-f]{2})\b|\b(?:rgba?|hsla?)\([^()]*?[,/]\s*(\d*\.?\d+)(%?)\s*\)/i, value)) {
     const alpha = m[1] ? parseInt(m[1], 16) / 255 : Number(m[2]) / (m[3] ? 100 : 1);
     const color = [...hexColors(m[0], "css"), ...cssFunctionColors(m[0])][0];
@@ -4776,10 +4821,9 @@ const rules = [
     stacks: ["js", "kotlin", "dart", "web", "xml", "swift"],
     message: "A card inside a card.",
     fix: "Keep one container level. Group inner content with spacing, a divider, or a list section instead.",
-    find({ code: raw, stack, file }) {
+    find({ code: source, stack }) {
       const hits = [];
       const budget = { spent: 0 };
-      const source = lowerHtmlNames(raw, file);
       const code = maskStrings(source, stack);
       if (stack === "js" || stack === "web") {
         // Vuetify's v-card, Angular Material's mat-card, Quasar's q-card and Element Plus's el-card nest like ion-card (#202, #228).
@@ -7414,7 +7458,7 @@ const rules = [
           },
         );
         if (
-          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/i.test(own) &&
+          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/.test(own) &&
           /(?<![\w-])tab[iI]ndex\s*=/.test(names)
         ) {
           continue;
@@ -8523,8 +8567,7 @@ const rules = [
     stacks: ["js", "web"],
     message: "One word or phrase in a heading set apart by color, italics, or a highlight: the generated headline.",
     fix: "Set the whole heading one way. If a phrase matters, give it its own line or its own size, or say it in the sentence under the heading.",
-    find({ code: raw, file }) {
-      const code = lowerHtmlNames(raw, file);
+    find({ code }) {
       const hits = [];
       // Arbitrary colors: hex, color functions, color: and var(--x), and v4's text-(--x) (issue #1028).
       const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
@@ -8593,11 +8636,9 @@ const rules = [
         for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
           const [, tag, attrs, text] = c;
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
-          // A class, not an attribute name such as data-sr-only="false".
-          if (/(?:\bbg-clip-text|\btext-transparent|\bsr-only|\bnot-italic)\b(?!\s*=)/.test(attrs)) continue;
+          if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
           const lower = tag.toLowerCase();
-          // The tag's own class attribute in any case (ClAsS=), not data-class= or another name.
-          const classes = /(?<![\w-])(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/i.exec(attrs);
+          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/.exec(attrs);
           // A CSS module member names the same class: className={styles.accent},
           // className={styles["accent"]} or Vue's :class="$style.accent" (issue #1152).
           // Only the tag's own className / :class attribute counts, not data-className or
