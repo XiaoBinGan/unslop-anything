@@ -9765,6 +9765,20 @@ test("drawer-nav catches the Drawer from react-native-drawer-layout (issue #745)
   assert.deepStrictEqual(drawerLines('import { Drawer } from "react-native-drawer-layout-extra";\n'), []);
 });
 
+test("decorative-pulse reads Tailwind v4's animation variable (issue #1567)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  // Tailwind v4 keeps the loop in a theme variable and names it in the shorthand.
+  assert.deepStrictEqual(lines(".a { animation: var(--animate-ping); }\n"), [1]);
+  assert.deepStrictEqual(lines(".a { animation: var(--animate-pulse); }\n"), [1]);
+  // A spinner is a loader, and a variable that is not an animate-* theme entry is not a loop.
+  assert.deepStrictEqual(lines(".a { animation: var(--animate-spin); }\n"), []);
+  // A name the written-out form excludes is excluded here too.
+  assert.deepStrictEqual(lines(".a { animation: var(--animate-wiggle); }\n"), []);
+  assert.deepStrictEqual(lines(".a { animation: var(--my-fade); }\n"), []);
+  // The written-out shorthand keeps working.
+  assert.deepStrictEqual(lines(".a { animation: bounce 1s infinite; }\n"), [1]);
+});
+
 test("decorative-pulse reads a Tailwind @apply line in a stylesheet", () => {
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
   assert.deepStrictEqual(lines(".skel {\n  @apply animate-pulse;\n}\n"), [2]);

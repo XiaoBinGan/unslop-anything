@@ -2054,6 +2054,13 @@ function decorativeAnimationName(value) {
 function animationShorthand(value) {
   return splitCssValue(value, ",").map((item) => {
     const tokens = cssTokens(item);
+    // Tailwind v4 keeps the loop in a theme variable and writes
+    // animation: var(--animate-ping), so the variable's name is the keyframe (issue #1567).
+    const themed = tokens.map((token) => /^var\(\s*--animate-([\w-]+)\s*\)$/.exec(token)).find(Boolean);
+    // The suffix goes through the same decorative-name filter as the written-out form, so
+    // --animate-wiggle stays quiet while --animate-ping, --animate-pulse and --animate-bounce
+    // are read (review).
+    if (themed) return { name: decorativeAnimationName(themed[1]), infinite: true };
     const name = tokens.map(decorativeAnimationName).find(Boolean) || null;
     const infinite = tokens.some((token) => token.toLowerCase() === "infinite");
     return { name, infinite };
