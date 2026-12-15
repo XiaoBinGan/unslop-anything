@@ -117,6 +117,18 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.ok(Date.now() - started < 2000, "hostile Route tags should not stall record");
 });
 
+test("record reads htmx attributes as links (issue #1755)", () => {
+  // htmx declares its request endpoint as an attribute.
+  assert.deepStrictEqual(
+    values('<button hx-post="/orders">Buy</button>\n<a hx-get="/cart">Cart</a>\n<form hx-put="/profile"><input name="email" /></form>\n', "a.html"),
+    ["field email", "link /cart", "link /orders", "link /profile"],
+  );
+  assert.deepStrictEqual(values('<div hx-patch="/x"></div>\n<button hx-delete="/y">x</button>\n', "a.html"), ["link /x", "link /y"]);
+  // A non-URL htmx attribute is not a link, and href still counts.
+  assert.deepStrictEqual(values('<div hx-target="#x"></div>\n', "a.html"), []);
+  assert.deepStrictEqual(values('<a href="/orders">x</a>\n', "a.html"), ["link /orders"]);
+});
+
 test("record reads where a form posts as a link", () => {
   const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
   assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
