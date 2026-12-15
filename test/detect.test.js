@@ -2957,6 +2957,34 @@ test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () =>
   assert.deepStrictEqual(lines(`Text("Pro").mask(${g})\n`), []);
 });
 
+test("a long run of variant prefixes stays fast (issues #1562, #1563 follow-up)", () => {
+  // The unbounded variant chain in front of a utility was bounded in #1613, and two rules went back
+  // to the unbounded form in a later refactor. A long run of "hover:" with no utility after it
+  // makes the engine retry every split of the prefix.
+  const src = "hover:".repeat(8000);
+  const started = Date.now();
+  scanSource(src, "A.tsx", { kind: "web" });
+  const took = Date.now() - started;
+  assert.ok(took < 2000, `a long variant run took ${took} ms`);
+  // The variants still count in front of the utility, and the cva variant table is still read.
+  const rules = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.ok(rules('<h1 className="md:font-black">x</h1>\n').includes("heavy-weight"));
+  assert.ok(rules('<div className="hover:mt-[13px]">x</div>\n').includes("off-grid-spacing"));
+  assert.ok(rules('const buttonVariants = cva("bg-indigo-600")\n').includes("default-accent"));
+});
+
+test("clickable-div leaves a file of unclosed tags in linear time (issue #1562 follow-up)", () => {
+  const src = '<div style="'.repeat(4000);
+  const started = Date.now();
+  scanSource(src, "A.tsx", { kind: "web" });
+  const took = Date.now() - started;
+  assert.ok(took < 2000, `a file of unclosed tags took ${took} ms`);
+  // A real clickable div still reports, and a button is still quiet.
+  const rules = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.ok(rules('<div onClick={() => go()}>x</div>\n').includes("clickable-div"));
+  assert.ok(!rules('<button onClick={go}>x</button>\n').includes("clickable-div"));
+});
+
 test("decorative-pulse reads a long stylesheet line with no braces in linear time (issue #609)", () => {
   const pulse = rules.find((r) => r.id === "decorative-pulse");
   const find = (code) => pulse.find({ code: blankComments(code, "css"), stack: "css", file: "a.css" });

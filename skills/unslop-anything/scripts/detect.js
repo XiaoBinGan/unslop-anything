@@ -4203,7 +4203,7 @@ const rules = [
         return twCssAccent.test(value.replace(/!important/i, "").trim());
       };
       const twAccent = (text) => {
-        const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/.exec(text);
+        const tw = /(?<![\w-])(?:[\w-]+:){0,8}bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/.exec(text);
         if(!tw || (tw[1] && !accent(tw[1].replace(/_/g, " ")))) return null;
 
         if(/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(text)) return null;
@@ -4212,7 +4212,7 @@ const rules = [
       };
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
-      const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
+      const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}]+)/i;
       const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
       for (const sheet of sheets) {
         const props = cssCustomProperties(sheet.text);
@@ -4230,8 +4230,10 @@ const rules = [
           }
 
           let applyHit = false;
-          for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
-            if(twAccent(m[0])) {
+          // The directive runs to its semicolon or brace; a line-bounded scan re-reads the tail of
+          // a long line once per directive (#1562). Quoted text is not a directive.
+          for(const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, body)) {
+            if(twAccent(m[0].replace(/"[^"]*"|'[^']*'/g, " "))) {
               hits.push(sheet.offset + rule.start + m.index);
               applyHit = true;
               break;
@@ -4259,7 +4261,7 @@ const rules = [
       // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
       if (stack !== "css") {
         const cvaScopes = [];
-        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*(?:cva|tv)\s*\(/, code)) {
+        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]{1,80})?=\s*(?:cva|tv)\s*\(/, code)) {
           if(!/(?:btn|button)/i.test(c[1])) continue;
 
           const open = code.indexOf("(", c.index);
@@ -7490,7 +7492,10 @@ const rules = [
         if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index + m[0].length, budget);
-        const tag = code.slice(m.index, end === -1 ? undefined : end);
+        // An unclosed tag makes the walk run to the end of the file, and the next unclosed tag
+        // starts again: a file of them is quadratic. The scan stops after one such walk.
+        if (end === -1) break;
+        const tag = code.slice(m.index, end);
         // Only this element's own attributes: a nested element inside {...} is checked on its own.
         let top = m[0];
         let quoteStart = -1;
@@ -9525,7 +9530,7 @@ const rules = [
       if (/logo|brand|wordmark/i.test(stem)) return [];
       // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
       const cssWeight = /\bfont-weight\s*:\s*(?:(?:900|950|black)\b|var\(\s*--font-weight-black\s*\)|theme\(\s*(?:"fontWeight\.black"|'fontWeight\.black'|fontWeight\.black)\s*\))/;
-      const markupWeight = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*(?:font-black|font-\\[9[05]0\\])(?![\\w-])|${cssWeight.source}|(?<![\\w$])(["']?)fontWeight\\1\\s*:\\s*(?:["'\`]9[05]0["'\`]|9[05]0\\b|["'\`]black["'\`])|\\b(?:fontWeight|fw)\\s*=\\s*(?:["'](?:black|9[05]0)["']|\\{\\s*(?:9[05]0|["'\`](?:black|9[05]0)["'\`])\\s*\\})`);
+      const markupWeight = new RegExp(`(?<![\\w-])(?:[\\w-]+:){0,8}(?:font-black|font-\\[9[05]0\\])(?![\\w-])|${cssWeight.source}|(?<![\\w$])(["']?)fontWeight\\1\\s*:\\s*(?:["'\`]9[05]0["'\`]|9[05]0\\b|["'\`]black["'\`])|\\b(?:fontWeight|fw)\\s*=\\s*(?:["'](?:black|9[05]0)["']|\\{\\s*(?:9[05]0|["'\`](?:black|9[05]0)["'\`])\\s*\\})`);
       const patterns = {
         js: markupWeight,
         web: markupWeight,
@@ -9565,7 +9570,7 @@ const rules = [
       // #1321: the minus can also sit inside the brackets, mt-[-13px]
       // #1360: a fractional value like mt-[13.5px] is off the grid too
       // #1431: a rem value is read at 16px per rem, mt-[0.8125rem] is 13px
-      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[-?(\d+(?:\.\d+)?|\.\d+)(px|rem)\](?![\w-])/g;
+      const re = /(?<![\w-])(?:[\w-]+:){0,8}-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[-?(\d+(?:\.\d+)?|\.\d+)(px|rem)\](?![\w-])/g;
       for (const m of matches(re, code)) {
         const n = m[2] === "rem" ? Number(m[1]) * 16 : Number(m[1]);
         if (n >= 5 && n % 2 !== 0) return [m.index];
