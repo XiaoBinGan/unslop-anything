@@ -9161,6 +9161,9 @@ const rules = [
         const name = /^<([\w.:-]+)/.exec(tag)?.[1] ?? "";
         return EDGE_QUIET_TAG.test(name) || /\srole\s*=\s*["'{]*\s*["']?(?:alert|status|note|tab|menuitem)\b/.test(tag) || /\saria-current\s*=/.test(tag);
       };
+      // styled-components, Emotion and styled-jsx write CSS in a template string, so js reads the
+      // stylesheet paths too, the way status-dot already does (issue #621).
+      const hasCssTemplates = stack === "js" && code.includes("`") && /\b(?:css|styled)\b/.test(code);
       if (stack !== "css") {
         // Tailwind: the width, the color and the box can sit in different strings of one cn() call.
         let calls = null;
@@ -9236,7 +9239,22 @@ const rules = [
           hits.push(m.index + at);
         }
       }
-      for (const sheet of stylesheets(code, stack)) {
+      // In a js file the CSS is written in a template string (styled-components, Emotion,
+      // styled-jsx) or a <style> block, and stylesheets() returns nothing for that stack, so the
+      // stylesheet paths are read from the templates and style blocks instead (issue #621).
+      // A <style> block is a stylesheet in any file; the template string only counts when the file
+      // writes styled-components, Emotion or styled-jsx (issue #621).
+      const jsSheets = stack !== "js"
+        ? null
+        : [
+            ...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code).map((m) => ({
+              text: m[1],
+              offset: m.index + m[0].indexOf(">") + 1,
+            })),
+            ...(hasCssTemplates ? [...matches(/`([^`]*)`/g, code)].map((m) => ({ text: m[1], offset: m.index + 1 })) : []),
+          ];
+      const sheets = jsSheets ?? stylesheets(code, stack);
+      for (const sheet of sheets) {
         for (const rule of styleRules(sheet.text, true)) {
           const selector = [...(rule.parents || []), rule.prelude].join(" ");
           if (!selector || selector.startsWith("@") || EDGE_QUIET_SELECTOR.test(selector)) continue;

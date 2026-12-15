@@ -729,6 +729,15 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
 });
 
+test("edge-stripe reads a stripe in a js file's style block and styled template (issue #621)", () => {
+  // The same rule in a .css file reports; a <style> block and a styled-components template did not.
+  assert.ok(flags("edge-stripe", '<style>.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }</style>', "A.tsx"));
+  assert.ok(flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }`;", "A.tsx"));
+  // A neutral color stays quiet in both, and the css file still reports.
+  assert.ok(!flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #888; border-radius: 8px; }`;", "A.tsx"));
+  assert.ok(flags("edge-stripe", ".a { border-left: 4px solid #8b5cf6; border-radius: 8px; }", "a.css"));
+});
+
 test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
   const no = [
     ['<blockquote className="rounded border-l-4 border-indigo-500 bg-indigo-50 pl-4">Quote</blockquote>', "Post.tsx"],
