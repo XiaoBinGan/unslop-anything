@@ -4213,12 +4213,25 @@ const rules = [
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
       const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
-      const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
+      // A <style> block is a stylesheet in any file, and in a js file the styled-components /
+      // Emotion template string is one too: stylesheets() returns nothing for the js stack, and the
+      // whole file as text reads neither of them (issue #621).
+      const sheets = stack === "js"
+        ? [
+            { text: code, offset: 0 },
+            ...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code).map((m) => ({
+              text: m[1],
+              offset: m.index + m[0].indexOf(">") + 1,
+            })),
+          ]
+        : stylesheets(code, stack);
       for (const sheet of sheets) {
         const props = cssCustomProperties(sheet.text);
         const found = [...matches(token, sheet.text)].find((m) => accent(resolveCssVars(m[1], props)));
         if (found) hits.push(sheet.offset + found.index);
-        if (stack === "js") continue;
+        // In a js file the rule may still be a <style> block, whose selector names the button; only
+        // the whole-file-as-css pseudo sheet is the one that cannot use the button test.
+        if (stack === "js" && sheet.offset === 0) continue;
         // A button or call to action painted with it, directly or through a var().
         for (const rule of styleRules(sheet.text)) {
           if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;

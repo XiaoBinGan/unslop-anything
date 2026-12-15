@@ -1387,6 +1387,16 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
   assert.deepStrictEqual(linesFor("default-accent", page, "index.html"), [1]);
 });
 
+test("default-accent reads a button in a js file's style block (issue #621)", () => {
+  // The same rule in a .css file reports; a <style> block in a .tsx file did not.
+  assert.ok(flags("default-accent", "<style>.btn { background: #6366f1; }</style>", "A.tsx"));
+  // A neutral color, a non-button selector and the jsx class form keep their behaviour.
+  assert.ok(!flags("default-accent", "<style>.btn { background: #888; }</style>", "A.tsx"));
+  assert.ok(!flags("default-accent", "<style>.box { background: #6366f1; }</style>", "A.tsx"));
+  assert.ok(flags("default-accent", '<button className="bg-indigo-600">x</button>', "A.tsx"));
+  assert.ok(flags("default-accent", ".btn { background: #6366f1; }", "a.css"));
+});
+
 test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {
   const no = [
     [".hero { background: linear-gradient(90deg, #4f46e5, #ec4899); }\n", "site.css"],
