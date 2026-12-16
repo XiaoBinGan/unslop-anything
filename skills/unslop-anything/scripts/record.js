@@ -365,6 +365,9 @@ function extract(text, file) {
     // #1556: SwiftUI's .onSubmit and .refreshable are modifiers, so the dot
     // is required; a plain `let refreshable = ...` is not a handler
     if (stack === "swift") {
+      // #1802: SwiftUI binds an input to a @State field with $name: TextField("Email",
+      // text: $email), SecureField("Password", text: $password). The bound field is the wiring.
+      each(/\b(?:TextField|SecureField|TextEditor|Toggle|Slider|Stepper)\s*\([^()]*?\b(?:text|value|isOn|selection)\s*:\s*\$([A-Za-z_]\w*)/, (m) => add("field", m[1], m.index));
       // #1630: UIKit's addTarget(self, action: #selector(logIn), for: ...) and UIBarButtonItem's action:,
       // by method name: #selector(self.logIn) and #selector(resetPassword(_:)) record logIn and resetPassword
       each(/\baction\s*:\s*#selector\s*\(\s*(?:[A-Za-z_]\w*\s*\.\s*)*([A-Za-z_]\w*)/, (m) => add("handler", `action ${m[1]}`, m.index));

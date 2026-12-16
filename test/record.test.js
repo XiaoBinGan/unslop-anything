@@ -286,6 +286,16 @@ test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
   assert.ok(Date.now() - started < 2000, "hostile navigation calls should not stall record");
 });
 
+test("record reads SwiftUI's bound fields (issue #1802)", () => {
+  // SwiftUI binds an input to a @State field with $name.
+  assert.deepStrictEqual(
+    values('TextField("Email", text: $email)\nSecureField("Password", text: $password)\nToggle("On", isOn: $enabled)\n', "a.swift"),
+    ["field email", "field enabled", "field password"],
+  );
+  // A plain value is not a binding.
+  assert.deepStrictEqual(values('Text("hi")\nlet email = "x"\n', "a.swift"), []);
+});
+
 test("record reads native handlers, test tags and routes", () => {
   // The hostile-input budgets count this process's CPU time, as the issue #1560 test does, so time
   // the runner spends on other test files does not count against them (issue #1780).
