@@ -9302,11 +9302,11 @@ const rules = [
       const jsSheets = stack !== "js"
         ? null
         : [
-            ...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code).map((m) => ({
+            ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => ({
               text: m[1],
               offset: m.index + m[0].indexOf(">") + 1,
             })),
-            ...(hasCssTemplates ? [...matches(/`([^`]*)`/g, code)].map((m) => ({ text: m[1], offset: m.index + 1 })) : []),
+            ...(hasCssTemplates ? [...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({ text: m[1], offset: m.index + m[0].indexOf("`") + 1 })) : []),
           ];
       const sheets = jsSheets ?? stylesheets(code, stack);
       for (const sheet of sheets) {
