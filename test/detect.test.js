@@ -2975,14 +2975,15 @@ test("a long run of variant prefixes stays fast (issues #1562, #1563 follow-up)"
 
 test("clickable-div leaves a file of unclosed tags in linear time (issue #1562 follow-up)", () => {
   const src = '<div style="'.repeat(4000);
+  const clickable = rules.find((r) => r.id === "clickable-div");
   const started = Date.now();
-  scanSource(src, "A.tsx", { kind: "web" });
+  clickable.find({ code: blankComments(src, "js"), stack: "js", file: "A.tsx" });
   const took = Date.now() - started;
-  assert.ok(took < 2000, `a file of unclosed tags took ${took} ms`);
+  assert.ok(took < 100, `a file of unclosed tags took ${took} ms`);
   // A real clickable div still reports, and a button is still quiet.
-  const rules = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
-  assert.ok(rules('<div onClick={() => go()}>x</div>\n').includes("clickable-div"));
-  assert.ok(!rules('<button onClick={go}>x</button>\n').includes("clickable-div"));
+  const found = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.ok(found('<div onClick={() => go()}>x</div>\n').includes("clickable-div"));
+  assert.ok(!found('<button onClick={go}>x</button>\n').includes("clickable-div"));
 });
 
 test("decorative-pulse reads a long stylesheet line with no braces in linear time (issue #609)", () => {
