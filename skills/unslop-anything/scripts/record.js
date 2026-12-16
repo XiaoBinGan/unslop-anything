@@ -271,6 +271,9 @@ function extract(text, file) {
   // A member call is not one even with a space after the dot (res. redirect), and the path must be the
   // whole argument, so "/account/" + id records no prefix. #1795: a typed route cast, "/login" as Route, still is one.
   each(/(?<![\w$.]|\.\s+)(?:redirect|permanentRedirect)\s*\(\s*(?:\d{3}\s*,\s*)?["'`](\/[^"'`\s]*)["'`](?=\s*(?:(?:as|satisfies)\s+[\w$]+(?:\.[\w$]+)*(?:\s*<(?:[^<>()]|<[^<>()]*>)*>)?\s*)?[,)])/, (m) => add("link", m[1], m.index));
+  // Next.js middleware redirects with NextResponse.redirect(new URL("/login", request.url)): the
+  // path is the first argument of the new URL, and the base comes second (issue #1805).
+  each(/\bNextResponse\s*\.\s*(?:redirect|rewrite)\s*\(\s*new\s+URL\s*\(\s*["'`](\/[^"'`\s]*)["'`]\s*,/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?location\s*\.\s*(?:assign|replace)\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?history\s*\.\s*(?:pushState|replaceState)\s*\([^,()]+,[^,()]+,\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])window\s*\.\s*open\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));

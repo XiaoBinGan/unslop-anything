@@ -219,6 +219,11 @@ test("record reads router calls without picking up ordinary push and replace cal
     'redirect("/s" as Route + x);',
     'redirect(303, url as Route);',
   ].join("\n");
+  // Next.js middleware: NextResponse.redirect(new URL("/login", request.url)) (issue #1805)
+  assert.deepStrictEqual(
+    values('return NextResponse.redirect(new URL("/login", request.url));\nreturn NextResponse.rewrite(new URL("/dashboard", req.url));\nreturn NextResponse.redirect(new URL(\'/logout\', req.url));\nreturn NextResponse.redirect(url);\n', "middleware.ts"),
+    ["link /dashboard", "link /login", "link /logout"],
+  );
   assert.deepStrictEqual(values(redirects, "+page.server.ts"), ["link /account", "link /home", "link /login", "link /pricing"]);
   // a typed route cast is still the whole path (issue #1795)
   const casts = [
