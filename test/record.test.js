@@ -427,6 +427,11 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
     fields('<TextInput label="Email" {...form.getInputProps("email")} />\n<input {...formik.getFieldProps(\'password\')} />\n<input {...register("name")} />\n<Checkbox {...form.getInputProps("terms", { type: "checkbox" })} />\n<TextInput {...form.getInputProps(path)} />\n<input {...formik.getFieldMeta("x")} />\n<input {...formik.getFieldProps({ name: "agree", type: "checkbox" })} />\n<TextInput {...form.getInputProps("users." + index)} />\n<input {...formik.getFieldProps(`user.${i}`)} />\n'),
     ["name", "email", "password", "terms", "agree"],
   );
+  // VeeValidate's useField hook names the field it returns (issue #1803)
+  assert.deepStrictEqual(
+    fields("const email = useField('email')\nconst { value } = useField(\"password\")\nconst x = useField(name)\nconst y = useFields('email')\n"),
+    ["email", "password"],
+  );
   // A label component whose name starts the same way is not a field
   assert.deepStrictEqual(fields('<FieldLabel name="x">Email</FieldLabel>\n'), []);
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);

@@ -315,6 +315,8 @@ function extract(text, file) {
   // and Formik's object form names it too: getFieldProps({ name: "terms", type: "checkbox" }). The string must be the
   // whole name, so a computed path ("users." + i) records nothing.
   each(/\b(?:getInputProps\s*\(|getFieldProps\s*\(\s*(?:\{\s*name\s*:\s*)?)\s*["'`]([^"'`]+)["'`](?=\s*[,)}])/, (m) => add("field", m[1], m.index));
+  // VeeValidate's hook form of the same field: useField("email") (issue #1803).
+  each(/\buseField\s*\(\s*["'`]([^"'`]+)["'`]\s*[,)]/, (m) => add("field", m[1], m.index));
 
   // #1628: Qwik's onClick$, Alpine's x-on:click and Livewire's wire:click, as detect's clickable-div reads them.
   // Livewire's own directives (wire:model, wire:key, wire:loading, ...) are not events.
