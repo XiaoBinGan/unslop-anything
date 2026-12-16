@@ -338,7 +338,7 @@ function extract(text, file) {
     // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
     // #1773: Flutter's GestureDetector, TextField, PopupMenuButton, NavigationBar and Dismissible take
     // onDoubleTap, onEditingComplete, onSelected, onDestinationSelected and onDismissed
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onReorder|onStepTapped|onStepContinue|onStepCancel|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       let at = m.index + m[0].length;
       // a method declaration after its return type or keyword, void onDismissed(int d) { ... } or
       // fun onClick(v: View) { ... }, is not a callback passed to a widget
