@@ -4703,8 +4703,11 @@ const rules = [
         const size = new RegExp(`(?<![\\w:-])size-${dim}`).test(c);
         if (both || size) hits.push(m.index);
       }
+      // A <style> block is a stylesheet in any file, and a <style jsx> block is how styled-jsx
+      // writes one (issue #1779); the tagged-template form needs the css/styled keyword.
+      const styleBlocks = stack === "js" && /<style\b/i.test(code);
       const hasCssTemplates = stack === "js" && code.includes("`") && /\b(?:css|styled)\b/.test(code);
-      if (stack === "css" || stack === "web" || hasCssTemplates) {
+      if (stack === "css" || stack === "web" || hasCssTemplates || styleBlocks) {
         // Plain CSS declarations in one rule or one inline style attribute.
         // Resolve overrides by source order and !important before measuring, so
         // min-/max- prefixes and nested rules cannot supply a dimension or radius.
@@ -4784,7 +4787,9 @@ const rules = [
             if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width|inline-size/i));
           }
         };
-        if (stack === "css" || stack === "web") {
+        if (stack === "css" || stack === "web" || styleBlocks) {
+          // A <style> block in a js file is a stylesheet: scan the whole text, which holds it
+          // (issue #1779).
           scanCss(code, 0);
         } else {
           // styled-components and Emotion tagged templates form a CSS rule (issue #621).

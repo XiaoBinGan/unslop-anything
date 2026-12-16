@@ -10239,6 +10239,17 @@ test("status-dot catches plain CSS dots in stylesheets and style blocks", () => 
   assert.ok(dots(".dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; }", "a.css") === 1, "missed rem dot");
 });
 
+test("status-dot reads a js file's style block (issue #1779)", () => {
+  const lines = (src) => scanSource(src, "A.tsx", { kind: "web" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+  const css = ".dot { width: 8px; height: 8px; border-radius: 9999px; background: #22c55e; }";
+  // A <style> block and a <style jsx> block are stylesheets in a js file.
+  assert.deepStrictEqual(lines("<style>" + css + "</style>\n"), [1]);
+  assert.deepStrictEqual(lines("<style jsx>{`" + css + "`}</style>\n"), [1]);
+  // The styled template still reports, and a plain element stays quiet.
+  assert.deepStrictEqual(lines("const A = styled.div`" + css + "`;\n"), [1]);
+  assert.deepStrictEqual(lines("<div>x</div>\n"), []);
+});
+
 test("status-dot reads a Tailwind @apply dot in a stylesheet", () => {
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
   assert.deepStrictEqual(lines(".dot {\n  @apply h-2 w-2 rounded-full bg-green-500;\n}\n"), [2]);
