@@ -10247,6 +10247,7 @@ test("status-dot reads a js file's style block (issue #1779)", () => {
   assert.deepStrictEqual(lines("<style jsx>{`" + css + "`}</style>\n"), [1]);
   // The styled template still reports, and a plain element stays quiet.
   assert.deepStrictEqual(lines("const A = styled.div`" + css + "`;\n"), [1]);
+  assert.deepStrictEqual(lines("const Dot = styled.span`width: 8px; height: 8px; border-radius: 50%; background: #22c55e;`;\nconst X = () => <style>{`.a { color: red; }`}</style>;\n"), [1]);
   assert.deepStrictEqual(lines("<div>x</div>\n"), []);
 });
 

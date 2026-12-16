@@ -4787,9 +4787,10 @@ const rules = [
             if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width|inline-size/i));
           }
         };
-        if (stack === "css" || stack === "web" || styleBlocks) {
-          // A <style> block in a js file is a stylesheet: scan the whole text, which holds it
-          // (issue #1779).
+        if (styleBlocks) {
+          for (const m of matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)) scanCss(m[1], m.index + m[0].indexOf(">") + 1);
+        }
+        if (stack === "css" || stack === "web") {
           scanCss(code, 0);
         } else {
           // styled-components and Emotion tagged templates form a CSS rule (issue #621).
