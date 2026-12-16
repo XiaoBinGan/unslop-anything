@@ -4257,7 +4257,7 @@ const rules = [
       };
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
-      const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}]+)/i;
+      const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
       const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
       for (const sheet of sheets) {
         const props = cssCustomProperties(sheet.text);
@@ -4275,10 +4275,8 @@ const rules = [
           }
 
           let applyHit = false;
-          // The directive runs to its semicolon or brace; a line-bounded scan re-reads the tail of
-          // a long line once per directive (#1562). Quoted text is not a directive.
-          for(const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, body)) {
-            if(twAccent(m[0].replace(/"[^"]*"|'[^']*'/g, " "))) {
+          for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
+            if(twAccent(m[0])) {
               hits.push(sheet.offset + rule.start + m.index);
               applyHit = true;
               break;

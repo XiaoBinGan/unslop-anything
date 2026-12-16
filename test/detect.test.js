@@ -2965,7 +2965,7 @@ test("a long run of variant prefixes stays fast (issues #1562, #1563 follow-up)"
   const started = Date.now();
   scanSource(src, "A.tsx", { kind: "web" });
   const took = Date.now() - started;
-  assert.ok(took < 2000, `a long variant run took ${took} ms`);
+  assert.ok(took < 500, `a long variant run took ${took} ms`);
   // The variants still count in front of the utility, and the cva variant table is still read.
   const rules = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
   assert.ok(rules('<h1 className="md:font-black">x</h1>\n').includes("heavy-weight"));
