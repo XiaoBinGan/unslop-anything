@@ -552,6 +552,9 @@ function extract(text, file) {
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  // Angular's route config names a redirect target with redirectTo (issue #1801): a route entry
+  // { path: "", redirectTo: "/orders", pathMatch: "full" }.
+  each(/\bredirectTo\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
   // #1634: Flutter's named route table, MaterialApp(routes: {'/settings': (context) => ...}).

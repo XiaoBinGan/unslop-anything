@@ -306,6 +306,11 @@ test("record reads native handlers, test tags and routes", () => {
     ["handler android:onClick onLogin", "id email", "id login_button", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
+  // Angular's route config names a redirect target with redirectTo (issue #1801)
+  assert.deepStrictEqual(
+    values('{ path: "", redirectTo: "/orders", pathMatch: "full" }\n{ path: "admin", redirectTo: "/dashboard" }\nGoRoute(path: "/home")\n', "app.routes.ts"),
+    ["route /dashboard", "route /home", "route /orders"],
+  );
   // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
   assert.deepStrictEqual(
     values("MaterialApp(\n  routes: {\n    '/': (context) => const HomePage(),\n    '/settings': (context) => const SettingsPage(),\n  },\n)\nTextButton(onPressed: () => Navigator.pushNamed(context, '/settings'), child: Text('Settings'))\n", "main.dart"),
