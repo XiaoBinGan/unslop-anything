@@ -4258,13 +4258,12 @@ const rules = [
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
       const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
-      // A <style> block is a stylesheet in any file, and in a js file the styled-components /
-      // Emotion template string is one too: stylesheets() returns nothing for the js stack, and the
-      // whole file as text reads neither of them (issue #621).
+      // A <style> block is a stylesheet in any file: stylesheets() returns nothing for the js stack,
+      // and the whole file as text never reaches the button test (issue #621).
       const sheets = stack === "js"
         ? [
             { text: code, offset: 0 },
-            ...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code).map((m) => ({
+            ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => ({
               text: m[1],
               offset: m.index + m[0].indexOf(">") + 1,
             })),
