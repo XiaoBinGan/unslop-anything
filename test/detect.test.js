@@ -2957,6 +2957,35 @@ test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () =>
   assert.deepStrictEqual(lines(`Text("Pro").mask(${g})\n`), []);
 });
 
+test("a long run of variant prefixes stays fast (issues #1562, #1563 follow-up)", () => {
+  // The unbounded variant chain in front of a utility was bounded in #1613, and two rules went back
+  // to the unbounded form in a later refactor. A long run of "hover:" with no utility after it
+  // makes the engine retry every split of the prefix.
+  const src = "hover:".repeat(8000);
+  const started = Date.now();
+  scanSource(src, "A.tsx", { kind: "web" });
+  const took = Date.now() - started;
+  assert.ok(took < 500, `a long variant run took ${took} ms`);
+  // The variants still count in front of the utility, and the cva variant table is still read.
+  const rules = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.ok(rules('<h1 className="md:font-black">x</h1>\n').includes("heavy-weight"));
+  assert.ok(rules('<div className="hover:mt-[13px]">x</div>\n').includes("off-grid-spacing"));
+  assert.ok(rules('const buttonVariants = cva("bg-indigo-600")\n').includes("default-accent"));
+});
+
+test("clickable-div leaves a file of unclosed tags in linear time (issue #1562 follow-up)", () => {
+  const src = '<div style="'.repeat(4000);
+  const clickable = rules.find((r) => r.id === "clickable-div");
+  const started = Date.now();
+  clickable.find({ code: blankComments(src, "js"), stack: "js", file: "A.tsx" });
+  const took = Date.now() - started;
+  assert.ok(took < 100, `a file of unclosed tags took ${took} ms`);
+  // A real clickable div still reports, and a button is still quiet.
+  const found = (s) => scanSource(s, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.ok(found('<div onClick={() => go()}>x</div>\n').includes("clickable-div"));
+  assert.ok(!found('<button onClick={go}>x</button>\n').includes("clickable-div"));
+});
+
 test("decorative-pulse reads a long stylesheet line with no braces in linear time (issue #609)", () => {
   const pulse = rules.find((r) => r.id === "decorative-pulse");
   const find = (code) => pulse.find({ code: blankComments(code, "css"), stack: "css", file: "a.css" });
@@ -5970,6 +5999,9 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   assert.deepStrictEqual(rulesFor('<div className="group-hover:!scale-110">x</div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<div className="hover:!scale-100">x</div>\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="hover:!-translate-y-0">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-105">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-y-[1.03]">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-100">x</div>\n'), []);
 });
 
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
@@ -6143,6 +6175,8 @@ test("hover-scale reads :hover in a selector list or before :not() (issue #581)"
   assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover {\n  transform: scaleX(1.05);\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover {\n  transform: scaleY(1.05);\n}\n"), ["hover-scale"]);
   // :hover rules written in @apply (#1662).
   assert.deepStrictEqual(lines(".card:hover {\n  @apply scale-105 shadow-xl;\n}\n"), [1]);
   assert.deepStrictEqual(lines(".tile:hover {\n  @apply -translate-y-1;\n}\n"), [1]);
@@ -10145,6 +10179,9 @@ test("status-dot reads antd's Badge status dot", () => {
   // MUI's variant="dot" and Chakra's boxSize={2} + full radius are the same dot.
   assert.deepStrictEqual(rulesFor('<Badge variant="dot" color="success" />\n'), ["status-dot"]);
   assert.deepStrictEqual(rulesFor('<Box boxSize={2} borderRadius="full" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: 1, borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "1 / 1", borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "2 / 1", borderRadius: "50%" }} />\n'), []);
   assert.deepStrictEqual(rulesFor("<Badge badgeContent={4} />\n"), []);
   assert.deepStrictEqual(rulesFor('<Box boxSize={10} borderRadius="full" bg="green.500" />\n'), []);
   // antd's own stylesheet spells the dot as a class.
@@ -11901,6 +11938,52 @@ test("decorative-pulse and reduced-motion leave a role=status or aria-busy skele
   }
   // A gray skeleton bar stays quiet, as before.
   assert.deepStrictEqual(rules('<div className="h-4 w-32 rounded bg-gray-200 animate-pulse" />\n'), []);
+});
+
+test("decorative-pulse and reduced-motion read a skeleton's neutral color from another string of its cn() call", () => {
+  const rules = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule).filter((r) => r === "decorative-pulse" || r === "reduced-motion");
+  // The same gray bar as one string, split across the strings of one call.
+  assert.deepStrictEqual(rules('<div className="h-4 w-32 animate-pulse rounded bg-muted" />\n'), []);
+  for (const src of [
+    '<div className={cn("h-4 w-32 animate-pulse rounded", "bg-muted")} />\n',
+    '<div className={clsx("animate-pulse rounded-md", "bg-gray-200 h-4", className)} />\n',
+    '<div className={twMerge("animate-pulse", "rounded-md bg-primary/10")} />\n',
+    'const bar = cn(\n  "h-4 animate-pulse rounded",\n  "bg-slate-200",\n);\n',
+    // Other quotes inside a plain string, a conditional pulse string, or a non-color bg- utility.
+    'const bar = cn("animate-pulse", "bg-muted before:content-[\'\']");\n',
+    '<div className={cn("h-4 rounded bg-gray-200", loading && "animate-pulse")} />\n',
+    '<div className={cn("h-4 animate-pulse bg-clip-padding", "bg-muted")} />\n',
+  ]) {
+    assert.deepStrictEqual(rules(src), [], src);
+  }
+  // A pulse string with a color of its own is that color, whatever the other strings say: the
+  // green status dot on a gray base still reports (review on #1752).
+  for (const src of [
+    '<span className={cn("h-2 w-2 rounded-full bg-gray-300", online && "animate-pulse bg-green-500")} />\n',
+    '<span className={cn("rounded-full bg-gray-300", "animate-pulse bg-emerald-500")} />\n',
+    '<span className={cn("rounded-full bg-muted", "animate-pulse dark:bg-[#0f0]")} />\n',
+  ]) {
+    assert.deepStrictEqual(rules(src), ["decorative-pulse", "reduced-motion"], src);
+  }
+  // A class string nested in an argument styles another element, not the call's.
+  assert.deepStrictEqual(
+    rules('const c = cn("bg-muted", { badge: <span className="animate-pulse bg-green-500" /> });\n'),
+    ["decorative-pulse", "reduced-motion"],
+  );
+  assert.deepStrictEqual(
+    rules('const c = cn("bg-muted", { badge: <span className="animate-pulse rounded" /> });\n'),
+    ["decorative-pulse", "reduced-motion"],
+  );
+  // A neutral color that applies only under a condition, a colored dot, or a gray string in
+  // another call says nothing about the pulse: both rules still report.
+  for (const src of [
+    '<div className={cn("h-4 animate-pulse rounded", active && "bg-muted")} />\n',
+    '<div className={cn("h-4 animate-pulse rounded", active ? "bg-muted" : "bg-green-500")} />\n',
+    '<span className={cn("animate-pulse rounded-full", "bg-green-500")} />\n',
+    '<div className={cn("bg-muted")}>\n  <span className={cn("animate-pulse", "bg-green-500")} />\n</div>\n',
+  ]) {
+    assert.deepStrictEqual(rules(src), ["decorative-pulse", "reduced-motion"], src);
+  }
 });
 
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
