@@ -33,6 +33,8 @@ test("status-dot in CSS reports the width line and honours an ignore comment", (
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1 / 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".pill {\n  width: 8px;\n  aspect-ratio: 2 / 1;\n  border-radius: 50%;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  block-size: 8px;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
 });
 
 test("status-dot keeps widths in their own CSS block or inline style", () => {
@@ -727,6 +729,15 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
   const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
+});
+
+test("edge-stripe reads a stripe in a js file's style block and styled template (issue #621)", () => {
+  // The same rule in a .css file reports; a <style> block and a styled-components template did not.
+  assert.ok(flags("edge-stripe", '<style>.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }</style>', "A.tsx"));
+  assert.ok(flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }`;", "A.tsx"));
+  // A neutral color stays quiet in both, and the css file still reports.
+  assert.ok(!flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #888; border-radius: 8px; }`;", "A.tsx"));
+  assert.ok(flags("edge-stripe", ".a { border-left: 4px solid #8b5cf6; border-radius: 8px; }", "a.css"));
 });
 
 test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
@@ -1496,6 +1507,7 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
     [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
     [tile(".badge-glyph", "#6366f11f"), "site.css"],
     [".ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-content: center; background: #eef2ff; }\n", "site.css"],
+    [".ic { inline-size: 40px; block-size: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #eef2ff; }\n", "site.css"],
     [tile(".feature-icon", "var(--color-indigo-50)"), "app.css"],
     [tile(".feature-icon", "var(--color-emerald-100)"), "app.css"],
     [tile(".feature-icon", "theme(colors.indigo.50)"), "legacy.css"],
