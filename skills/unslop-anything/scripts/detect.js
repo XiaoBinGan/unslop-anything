@@ -6358,7 +6358,7 @@ const rules = [
         // The kebab-case spelling of the same two properties in a CSS-in-JS
         // template. Reading only the one declaration block keeps the spacing of
         // a following template from lending its value to this one.
-        for (const m of matches(/text-transform:\s*uppercase/, code)) {
+        for (const m of matches(/(?<![\w-])text-transform:\s*uppercase/, code)) {
           const sel = code.slice(Math.max(code.lastIndexOf("}", m.index), code.lastIndexOf("`", m.index)) + 1, code.lastIndexOf("{", m.index));
           if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])|styled\.th(?:ead)?\b/.test(sel + code.slice(Math.max(0, code.lastIndexOf("`", m.index) - 20), code.lastIndexOf("`", m.index)))) continue;
           if (trackedSpacing.test(declBlock(m.index))) hits.push(m.index);
@@ -6379,7 +6379,7 @@ const rules = [
         }
       }
       if (stack === "css" || stack === "web") {
-        for (const m of matches(/text-transform:\s*uppercase/, code)) {
+        for (const m of matches(/(?<![\w-])text-transform:\s*uppercase/, code)) {
           const open = code.lastIndexOf("{", m.index);
           const close = code.indexOf("}", m.index);
           const block = code.slice(open, close === -1 ? undefined : close);
@@ -7152,7 +7152,7 @@ const rules = [
       // grow like 1.05; 101% or less and 100% stay quiet (#1157).
       // `group-hover/card:` is a Tailwind named group (3.2 and later, #287).
       // `-translate-y-0` moves by zero, so only `0.5` and up count as a lift (#322).
-      const hits = [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):!?(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-(?:[xy]-)?1(?:0[2-9]|[1-9]\d)\b|scale-(?:[xy]-)?\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?transform:[^;}]{0,200}?\b(?:scale(?:3d|[XY])?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:(?:1\.0[2-9]\d*|1\.[1-9]\d*|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b(?!%)|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?(?:(?:(["'])(?:scale|scale[XY])\1|\b(?:scale|scale[XY]))\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b|(?:(["'])(?:translateY|y)\2|\b(?:translateY|y))\s*:\s*(?:-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)\b|(["'`])\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)(?:[a-zA-Z%]+)?\s*\3))|(?<![\w$])["']?_hover["']?\s*[:=]\s*\{\s*\{?(?:[^{}]|\{\s*(?:\.\.\.[\w$.]+|["']?[\w$.-]+["']?\s*:)[^{}]{0,200}\}){0,300}?\btransform["']?\s*:\s*(?:\{\s*(?:["']?[\w$.-]+["']?\s*:)?\s*)?["'`]?[^;"'`}\n]{0,120}?(?:scale(?:3d|[XY])?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*))/, code)].map((m) => m.index);
+      const hits = [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):!?(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-(?:[xy]-)?1(?:0[2-9]|[1-9]\d)\b|scale-(?:[xy]-)?\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz|ms|o)-))transform:[^;}]{0,200}?\b(?:scale(?:3d|[XY])?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:(?:1\.0[2-9]\d*|1\.[1-9]\d*|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b(?!%)|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?(?:(?:(["'])(?:scale|scale[XY])\1|\b(?:scale|scale[XY]))\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b|(?:(["'])(?:translateY|y)\2|\b(?:translateY|y))\s*:\s*(?:-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)\b|(["'`])\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)(?:[a-zA-Z%]+)?\s*\3))|(?<![\w$])["']?_hover["']?\s*[:=]\s*\{\s*\{?(?:[^{}]|\{\s*(?:\.\.\.[\w$.]+|["']?[\w$.-]+["']?\s*:)[^{}]{0,200}\}){0,300}?\btransform["']?\s*:\s*(?:\{\s*(?:["']?[\w$.-]+["']?\s*:)?\s*)?["'`]?[^;"'`}\n]{0,120}?(?:scale(?:3d|[XY])?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*))/, code)].map((m) => m.index);
       // Vue's @vueuse/motion (#751): only a bound hovered object on the same
       // element as v-motion counts. Read its top-level properties, not a
       // nested transition or text inside another attribute.
@@ -8276,7 +8276,7 @@ const rules = [
       // Angular Material's <mat-form-field> wires a <mat-label> to the control
       // the same way (issue #563).
       const fieldBudget = { spent: 0 };
-      for (const m of matches(/<(FormControl|FormItem|Field\.Root|mat-form-field)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(FormControl|FormItem|Field\.Root|Field|mat-form-field)(?=[\s/>])/, code)) {
         if (fieldBudget.spent > SCAN_BUDGET) break;
         const tagClose = budgetedTagEnd(code, m.index + m[0].length, fieldBudget);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
@@ -8294,7 +8294,7 @@ const rules = [
         fieldBudget.spent += (close === -1 ? code.length : close) - tagClose;
         if (close === -1) continue;
         const body = code.slice(tagClose, close);
-        if (!/<(?:FormLabel|Field\.Label|mat-label|InputLabel)(?=[\s/>])/.test(body)) continue;
+        if (!/<(?:FormLabel|Field\.Label|mat-label|InputLabel|Label)(?=[\s/>])/.test(body)) continue;
         const fields = [...matches(new RegExp(`<(?:${fieldNames})(?=[\\s/>])`), body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
         if (fields.length === 1) wrapped.push([m.index, close]);
       }

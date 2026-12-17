@@ -5056,6 +5056,12 @@ test("placeholder-label reads Formik's Field", () => {
   assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
 });
 
+test("placeholder-label reads Headless UI's Field wrapper (issue #1878 sibling)", () => {
+  const rulesFor = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Field><Label>Email</Label><Input placeholder="a@b.c" /></Field>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Input placeholder="a@b.c" />\n'), ["placeholder-label"]);
+});
+
 test("placeholder-label reads Mantine's Input.Wrapper (issue #1878 sibling)", () => {
   const rulesFor = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Input.Wrapper label="Email"><Input placeholder="a@b.c" /></Input.Wrapper>\n'), []);
