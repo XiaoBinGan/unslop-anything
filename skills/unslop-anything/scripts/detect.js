@@ -8288,7 +8288,8 @@ const rules = [
       // A form item that carries its label as a prop labels the field inside it: antd's
       // <Form.Item label="Email">, Element's <el-form-item label>, Ant Design Vue's
       // <a-form-item>, Naive UI's <n-form-item> and TDesign's <t-form-item> (issue #963).
-      const formItems = /<(Form\.Item|FormItem|el-form-item|ElFormItem|a-form-item|AFormItem|n-form-item|NFormItem|t-form-item|TFormItem)(?=[\s/>])/g;
+      // Mantine's <Input.Wrapper label> labels the input inside it.
+      const formItems = /<(Form\.Item|FormItem|el-form-item|ElFormItem|a-form-item|AFormItem|n-form-item|NFormItem|t-form-item|TFormItem|Input\.Wrapper)(?=[\s/>])/g;
       // #1765: these value controls make a bound wrapper label ambiguous, but they
       // are not themselves placeholder-only text fields.
       const vueControls = String.raw`(?:el|a|n|t)-(?:select|date-picker|time-picker|input-number|cascader|switch|checkbox(?:-group)?|radio(?:-group)?|slider)|(?:El|A|N|T)(?:Select|DatePicker|TimePicker|InputNumber|Cascader|Switch|Checkbox(?:Group)?|Radio(?:Group)?|Slider)`;
@@ -8297,6 +8298,15 @@ const rules = [
       const hasLabelValue = (value, bound) => {
         const literal = /^(?:"([^"]*)"|'([^']*)')/.exec(value);
         const inner = (literal?.[1] ?? literal?.[2] ?? "").trim();
+        // A JSX label of null, false or an empty string expression supplies no label (review of
+        // #1888): label={null} must not count as one.
+        const jsx = /^\{\s*([^{}]*?)\s*\}/.exec(value);
+        if (jsx) {
+          const innerJsx = jsx[1].trim();
+          if (innerJsx === "" || emptyLabel.test(innerJsx)) return false;
+          const jsxLiteral = /^(["'`])([^"'`]*)\1$/.exec(innerJsx);
+          if (jsxLiteral && jsxLiteral[2].trim() === "") return false;
+        }
         return Boolean(value && (!literal || (inner && (!bound || !emptyLabel.test(inner)))));
       };
       for (const m of matches(formItems, code)) {

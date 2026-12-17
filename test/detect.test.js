@@ -5030,6 +5030,15 @@ test("placeholder-label reads Formik's Field", () => {
   assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
 });
 
+test("placeholder-label reads Mantine's Input.Wrapper (issue #1878 sibling)", () => {
+  const rulesFor = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Input.Wrapper label="Email"><Input placeholder="a@b.c" /></Input.Wrapper>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Input.Wrapper><Input placeholder="a@b.c" /></Input.Wrapper>\n'), ["placeholder-label"]);
+  // An explicitly empty JSX label supplies no label (review).
+  assert.deepStrictEqual(rulesFor('<Input.Wrapper label={null}><Input placeholder="a@b.c" /></Input.Wrapper>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Input.Wrapper label={false}><Input placeholder="a@b.c" /></Input.Wrapper>\n'), ["placeholder-label"]);
+});
+
 test("placeholder-label reads an aria-label MUI passes through inputProps or slotProps", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   for (const src of [
