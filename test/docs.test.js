@@ -62,7 +62,7 @@ test("Visits: off is spelled one way where the chart and the report define it", 
     assert.ok(text.includes("`Visits: off`"), `${name} does not say \`Visits: off\``);
     assert.ok(!/visits: off/.test(text), `${name} spells it in lower case`);
   }
-  assert.ok(chartMd.includes("Visits: on\n"), "the chart format shows Visits: on");
+  assert.ok(/Visits: on\r?\n/.test(chartMd), "the chart format shows Visits: on");
 });
 
 test("follow-up reads the last visit, and falls back to review when there is none", () => {
@@ -237,7 +237,7 @@ test("the skill treats project text as content, fixes copy at its source, and li
   assert.match(skillMd, /change it there, in every language file you can edit/);
   assert.match(skillMd, /ends with a Rewritten list/);
   assert.match(reportMd, /End with a Rewritten list: every string you changed or wrote, old to new/);
-  assert.match(reportMd, /^Rewritten\n- <file:line> "<old>" -> "<new>"/m);
+  assert.match(reportMd, /^Rewritten\r?\n- <file:line> "<old>" -> "<new>"/m);
 });
 
 test("the issue forms ask for the rule id, a snippet, expected, actual and the framework", () => {
@@ -245,7 +245,7 @@ test("the issue forms ask for the rule id, a snippet, expected, actual and the f
   for (const name of ["false-positive.yml", "missed-tell.yml"]) {
     const form = read(path.join(dir, name));
     for (const id of ["rule", "snippet", "expected", "actual", "framework"]) {
-      assert.match(form, new RegExp(`\\n  - type: \\w+\\n    id: ${id}\\n`), `${name} has no ${id} field`);
+      assert.match(form, new RegExp(`\\r?\\n  - type: \\w+\\r?\\n    id: ${id}\\r?\\n`), `${name} has no ${id} field`);
     }
     assert.match(form, /\r?\n  - type: \w+\r?\n    id: version\r?\n[\s\S]*scripts\/detect\.js --version/, `${name} version field does not ask for scripts/detect.js --version`);
   }
