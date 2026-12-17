@@ -130,11 +130,18 @@ test("ignorePaths gives the same result from any directory below the config", ()
   });
 });
 
-test("a target reached through a symlink keeps its own path and ignorePaths (issue #452)", () => {
+test("a target reached through a symlink keeps its own path and ignorePaths (issue #452)", (t) => {
   // Issue #452: paths are also compared resolved, but a symlinked target is
   // still shown and matched by the path it was given.
   withTree({ "proj/.unslop-anything/config.json": JSON.stringify({ ignorePaths: ["linked/legacy"] }), "elsewhere/b.html": DIV + "\n", "elsewhere/legacy/a.html": DIV + "\n" }, (root) => {
-    fs.symlinkSync(path.join(root, "elsewhere"), path.join(root, "proj", "linked"));
+    try {
+      fs.symlinkSync(path.join(root, "elsewhere"), path.join(root, "proj", "linked"));
+    } catch (err) {
+      // Windows without admin rights or Developer Mode cannot create a directory symlink
+      // (issue #1897); skip the case rather than fail the run.
+      if (err && (err.code === "EPERM" || err.code === "EACCES")) return t.skip("symlink not permitted");
+      throw err;
+    }
     assert.deepStrictEqual(filesOf(detect(["linked", "--json"], path.join(root, "proj"))), ["linked/b.html"]);
   });
 });
