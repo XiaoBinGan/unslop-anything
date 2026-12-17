@@ -21,6 +21,17 @@ test("slop-gradient skips brand asset files, not files whose name merely contain
   }
 });
 
+test("slop-gradient ignores a custom property named for a background (issue #1889)", () => {
+  // A custom property whose name ends in background is not a declaration.
+  assert.deepStrictEqual(linesFor("slop-gradient", ":root { --hero-background-image: linear-gradient(90deg,#8b5cf6,#6366f1); }", "a.css"), []);
+  assert.deepStrictEqual(linesFor("slop-gradient", ":root { --hero-background: linear-gradient(90deg,#8b5cf6,#6366f1); }", "a.css"), []);
+  // A long value or comment between the name and the gradient does not hide the property (review).
+  assert.deepStrictEqual(linesFor("slop-gradient", ":root { --hero-background-image: " + " ".repeat(300) + "linear-gradient(90deg,#8b5cf6,#6366f1); }", "a.css"), []);
+  // A real declaration and a template string still report.
+  assert.deepStrictEqual(linesFor("slop-gradient", ".hero { background-image: linear-gradient(90deg,#8b5cf6,#6366f1); }", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("slop-gradient", 'const g = "linear-gradient(90deg,#8b5cf6,#6366f1)";', "a.tsx"), [1]);
+});
+
 test("status-dot in CSS reports the width line and honours an ignore comment", () => {
   const css = ".dot {\n  color: red;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n}\n";
   assert.deepStrictEqual(linesFor("status-dot", css, "a.css"), [3]);

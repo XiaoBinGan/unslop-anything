@@ -4115,6 +4115,16 @@ const rules = [
       for (const m of matches(/(?<!<\/)(?:LinearGradient|linearGradient|RadialGradient|radialGradient|SweepGradient|AngularGradient|angularGradient|ConicGradient|conicGradient|EllipticalGradient|ellipticalGradient|MeshGradient|Brush\.(?:linear|radial|horizontal|vertical|sweep)Gradient|linear-gradient|radial-gradient|conic-gradient|GradientDrawable|CAGradientLayer|<gradient\b)/, code)) {
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
         if (/^\s*(?:import|export\s+\{|from)\b/.test(code.slice(lineStart, m.index))) continue;
+        // A custom property named for a background is not a declaration: --hero-background-image:
+        // linear-gradient(…) is a value the page may or may not use (issue #1889).
+        {
+          // The enclosing declaration starts after the last ; { or }, however far back it is: a
+          // long comment or a multi-line value between the name and the gradient must not hide it
+          // (review of #1890).
+          const start = Math.max(code.lastIndexOf(";", m.index - 1), code.lastIndexOf("{", m.index - 1), code.lastIndexOf("}", m.index - 1));
+          const before = code.slice(start + 1, m.index);
+          if (/\s*--[\w-]+\s*:/.test(before)) continue;
+        }
         // Only the gradient's own stops count, not whatever follows it.
         const stops = gradientScope(code, m.index, m[0]);
         spent += stops.length;
