@@ -5030,6 +5030,17 @@ test("placeholder-label reads Formik's Field", () => {
   assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
 });
 
+test("placeholder-label reads Fluent UI's <Field label> wrapper (issue #1878)", () => {
+  const rulesFor = (src) => scanSource(src, "Profile.tsx", { kind: "web" }).map((f) => f.rule);
+  // Fluent UI v9's <Field label> labels the input inside it, like antd's <Form.Item label>.
+  assert.deepStrictEqual(rulesFor('<Field label="Name"><Input placeholder="Ada Lovelace" /></Field>\n'), []);
+  // Without the label the input still reports, and the bare input keeps reporting.
+  assert.deepStrictEqual(rulesFor('<Field><Input placeholder="Ada Lovelace" /></Field>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Input placeholder="Ada Lovelace" />\n'), ["placeholder-label"]);
+  // A single Field inside a bound-label form item is not a nested group (review).
+  assert.deepStrictEqual(rulesFor('<Form.Item label="Name"><Field><Input placeholder="Ada" /></Field></Form.Item>\n'), []);
+});
+
 test("placeholder-label reads an aria-label MUI passes through inputProps or slotProps", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   for (const src of [
