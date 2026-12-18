@@ -32,7 +32,14 @@ if (args.includes("--version") || args.includes("-v")) {
 }
 
 function homeFolder() {
-  const home = os.homedir();
+  // Windows throws instead of returning "" when HOME (USERPROFILE) is empty: uv_os_homedir
+  // returns ENOENT (issue #1897). The message below is the one the user should see on every OS.
+  let home;
+  try {
+    home = os.homedir();
+  } catch {
+    home = "";
+  }
   if (!home || !path.isAbsolute(home)) {
     console.error("Could not find your home folder. Set HOME (USERPROFILE on Windows) to an absolute path.");
     process.exit(1);
