@@ -4150,7 +4150,9 @@ const rules = [
       // for the whole file and the outermost one that holds the string is taken (#616).
       let twCalls = null;
       const twState = { next: 0 };
-      for (const m of matches(/["'`][^"'`\n]*\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
+      // bg-gradient- is only a gradient with a direction (bg-gradient-to-r); a class named
+      // bg-gradient-x is something else. bg-linear-, bg-radial and bg-conic are Tailwind v4.
+      for (const m of matches(/["'`][^"'`\n]*\bbg-(?:gradient-to-|linear-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
         twCalls ??= tailwindCallScopes(code);
         const call = callHolding(twCalls, m.index, twState);
         // Every string in one call has the same stops, so the call is read once
