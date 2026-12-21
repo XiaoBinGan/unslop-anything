@@ -29,6 +29,12 @@ test("slop-gradient requires a direction after bg-gradient- (boundary)", () => {
   assert.deepStrictEqual(lines('<div className="bg-linear-to-r from-violet-500 to-indigo-500">a</div>\n'), [1]);
   assert.deepStrictEqual(lines('<div className="bg-radial from-violet-500">a</div>\n'), [1]);
   assert.deepStrictEqual(lines('<div className="bg-conic from-violet-500">a</div>\n'), [1]);
+  // The direction must be one of the eight: bg-gradient-to-r% and bg-gradient-to-r_ are not.
+  // bg-linear- keeps its v4 forms: an angle and a /color-space are valid (review).
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r% from-violet-500 to-indigo-500">a</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r_ from-violet-500 to-indigo-500">a</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className="bg-linear-45 from-violet-500 to-indigo-500">a</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="bg-linear-to-r/oklch from-violet-500 to-indigo-500">a</div>\n'), [1]);
 });
 
 test("token boundaries for hover-scale, slop-gradient, glow-shadow and tracked-caps", () => {
